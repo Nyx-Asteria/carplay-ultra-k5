@@ -119,8 +119,9 @@ final class ThemeContribution {
                         }
                         synchronized (ThemeContribution.this) {
                             if (observer != Thread.currentThread()) return;
-                            if (service == null) unregister(mod);
-                            else if (!ownership.confirmed(service)) registerResolved(mod, service);
+                            // A missing lookup is not an explicit withdrawal. Removing a live
+                            // contribution invalidates WCP's native generation.
+                            if (ownership.needsRegistration(service)) registerResolved(mod, service);
                         }
                         boolean owned;
                         synchronized (ThemeContribution.this) {

@@ -6,6 +6,7 @@ final class ThemeOwnership {
     private boolean confirmed;
     Object owner(){return owner;}
     boolean confirmed(Object provider){return provider!=null && owner==provider && confirmed;}
+    boolean needsRegistration(Object provider){return provider!=null && !confirmed(provider);}
     void begin(Object provider){if(provider==null || owner!=null)throw new IllegalStateException("theme owner must be withdrawn first");owner=provider;confirmed=false;}
     void confirm(){if(owner==null)throw new IllegalStateException("no theme owner");confirmed=true;}
     void uncertain(){confirmed=false;}
