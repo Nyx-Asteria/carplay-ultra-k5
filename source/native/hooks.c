@@ -978,6 +978,7 @@ __attribute__((visibility("hidden"))) void cpc_info_hook(CF info) {
     int area = CPC_VIEWAREA ? add_view_area(info, pct, edge, extras, wide) : 0;
     int mode = ultra_mode();
     int ultra = mode && add_alt_display(info, mode == 2) ? mode : 0;
+    LOG("cp-climate: /info display profile requested=%d applied=%d (0 stock, 1 virtual, 2 themed)\n", mode, ultra);
     if (ultra == 2 && livi_hid_mode()) add_livi_hid(info);
     put(info, &K_vspi, vspi);
     CFIndex panels = CPC_PANELS ? add_display_panels(info, info, cluster) : -1;
