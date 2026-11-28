@@ -18,6 +18,9 @@ public final class SeatCommandTraceTest {
         has(t.observe(0,8,2,5200),"session changed");
         t.accepted(1,7,-1,2,6000);
         has(t.observe(1,-1,2,9000),"unavailable");
+        t.accepted(0,-1,-1,2,10000);
+        if(t.observe(0,-1,2,10100)!=null)throw new AssertionError("invalid BCM sample matched");
+        has(t.observe(0,-1,2,13000),"unavailable");
         System.out.println("SeatCommandTraceTest passed");
     }
 }
