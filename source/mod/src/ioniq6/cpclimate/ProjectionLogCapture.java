@@ -16,6 +16,8 @@ final class ProjectionLogCapture extends Thread {
     private static final Pattern OFFER=Pattern.compile("SETUP: the phone offers vehicleStateProtocol ([01]), altScreen ([01]), viewAreas ([01]), uiSync ([01]), iAPChannel ([01])(?:, videoPlayback ([01]), hevc ([01]))? \\(Ultra experiment (?:on|off), iAPChannel experiment (?:on|off), uiSync experiment (?:on|off)\\)");
     private static final Pattern ENABLED=Pattern.compile("SETUP reply has enabledFeatures \\[([^\\]\\r\\n]{1,160})\\]");
     private static final Pattern ACTUAL=Pattern.compile("SETUP actual enabledFeatures vehicleStateProtocol=([01]) altScreen=([01]) viewAreas=([01]) uiSync=([01]) iAPChannel=([01]) videoPlayback=([01]) hevc=([01]) other=(\\d{1,9})(?:\\s|$)");
+    private static final Pattern INFO_PROFILE=Pattern.compile("/info display profile requested=([012]) applied=([012]) \\(0 stock, 1 virtual, 2 themed\\)");
+    private static final Pattern SETUP_PROFILE=Pattern.compile("SETUP display profile configured=([012]) \\(0 stock, 1 virtual, 2 themed\\)");
     static String featureEvent(String body) {
         Matcher actual=ACTUAL.matcher(body);
         if(actual.find()){
@@ -76,6 +78,11 @@ final class ProjectionLogCapture extends Thread {
         if(body.contains("Unsupported stream type"))return "[projection] unsupported stream type=unknown";
         if(body.contains("Modes changed"))return "[projection] mode transition reported";
         if(body.contains("cp-climate:")) {
+            String nativeEvent=body.substring(body.indexOf("cp-climate:")+"cp-climate:".length()).trim();
+            m=INFO_PROFILE.matcher(nativeEvent);
+            if(m.matches())return "[projection-theme] INFO display profile requested="+m.group(1)+" applied="+m.group(2);
+            m=SETUP_PROFILE.matcher(nativeEvent);
+            if(m.matches())return "[projection-theme] SETUP display profile configured="+m.group(1);
             m=NATIVE.matcher(body);if(m.find())return "[projection-packet] native stream type="+m.group(1);
             m=SCREEN.matcher(body);if(m.find()){
                 String result="[projection-theme] screen SETUP type="+m.group(1);
