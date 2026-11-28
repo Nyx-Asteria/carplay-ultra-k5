@@ -1,3 +1,14 @@
+# CPU K5 RC12 — Living development handoff
+Updated 2026-11-28. Branch rc12, based on published RC11 target 162054a27c492fc421a0cc5e88087b92aede538b (verified direct release endpoint; latest endpoint still RC10). RC12 supersedes prior skip-RC12 plan. Update this lowercase handoff in every commit.
+
+## Regression recovery scope
+Owner vehicle report: WCP RC8 standalone, K5 integration, Ultra and PPS 80% pass; Sidebars enabled with UI Sync off yields ~54s startup vs ~8s standalone and missing bars. WCP reports iAP2 disappearance and ARMED without confirmed theme construction or StartSession capabilities. Root cause unproven. WCP RC9 owns transport, inactivity, native identity and StartSession; CPU owns display registration, contribution lifecycle and UI Sync. Preserve API v3, no companion edits. Final bundle waits for exact verified WCP RC9 SHA and signed artifact. No independent sync/widescreen experiments in recovery.
+
+## Source audit checkpoint
+Compared published RC10 7b9ad7837ba494e282f5c9c697eddbd6bf920ab6 and RC11 CpClimate.java and native hooks.c. Both choose themed IDs based on settings and provider contract availability, not construction evidence; this predates regression. RC11 adds observer retries, listener readiness and consolidated NativeProfile writes; native mode values and display IDs remain the same. RC11 native registration adds duplicate-ID and HID failure guards; successful registration log means those guards did not reject that invocation. UI Sync now requires mode 2 at native read, but this is not proof of negotiation. Do not gate startup on completed phone negotiation without proving ordering (possible circular dependency). Next compare full native display/HID dictionaries and WCP API v3 generation semantics, inspect timeline, then implement focused correction with tests. No runtime changes or automated tests in this checkpoint. Vehicle acceptance outstanding. No release or signing requested. Previous handoff retained below as historical context, not current instructions.
+
+---
+
 # CPUL RC11 — Living development handoff
 Updated 2026-11-27. Repository Nyx-Asteria/carplay-ultra-lite-gen5w, branch rc11-final (verification candidate; original rc11 and rc11-consolidated-v2 preserved).
 **Mandatory:** update this file in the same commit as every development change, including fixes, documentation, regression and release consolidation. Record actual changes, previous verified SHA/CI, remaining risks, next concrete task and progress estimates. The current commit is the commit containing this file; use git rev-parse HEAD, not a self-referential SHA. Read this file and docs/rc11-plan.md before resuming in another chat. Verify HEAD and CI, inspect source, then implement; do not just repeat status reports. Do not edit WCP/STBT from this workstream.
