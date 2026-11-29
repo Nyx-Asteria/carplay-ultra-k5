@@ -3,7 +3,22 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 wcp="$(cd "${1:?usage: bash source/tests/run-companion-contract.sh /path/to/pinned-wcp}" && pwd)"
-pin=3c3d2489b5bd4b8f4b8d37a5a451341701f78bce
+# Baseline remains the release contract. Recovery is an additional development audit.
+mode="${4:-baseline}"
+case "$#" in 1|3|4) ;; *) echo "expected WCP [STBT PPS [audit-mode]]" >&2; exit 2;; esac
+case "$mode" in
+  baseline)
+    pin=3c3d2489b5bd4b8f4b8d37a5a451341701f78bce
+    version=2.2.1-rc.7
+    ;;
+  rc9-recovery-audit)
+    test "$#" -eq 4
+    pin=55a7a2fb9e0f451a06e0300dca1f7a8fd86951a2
+    version=2.2.1-rc.8
+    ;;
+  *) echo "unknown audit mode: $mode" >&2; exit 2;;
+esac
+printf 'Companion contract mode=%s pin=%s (manifest %s)\n' "$mode" "$pin" "$version"
 test "$(git -C "$wcp" rev-parse HEAD)" = "$pin"
 test -z "$(git -C "$wcp" status --porcelain -- wireless-carplay-aa)"
 work="$(mktemp -d)"
@@ -14,11 +29,11 @@ javac --release 8 -d "$work" "$api" \
   "$root/source/tests/CompanionContractTest.java"
 java -cp "$work" ioniq6.cpclimate.CompanionContractTest
 bash "$root/source/tests/run-theme-lifecycle.sh" "$api"
-python3 - "$root/source/mod/mod.json" "$wcp/wireless-carplay-aa/mod.json" "$wcp/wireless-carplay-aa/settings.json" <<'PY'
+python3 - "$root/source/mod/mod.json" "$wcp/wireless-carplay-aa/mod.json" "$wcp/wireless-carplay-aa/settings.json" "$version" <<'PY'
 import json,sys
-c,w,s=(json.load(open(p)) for p in sys.argv[1:])
+c,w,s=(json.load(open(p)) for p in sys.argv[1:4])
 assert c['id']=='carplay-ultra-lite-k5' and c['version']=='1.0.0-rc.11'
-assert w['version']=='2.2.1-rc.7'
+assert w['version']==sys.argv[4]
 assert w['id']=='wireless-carplay-aa' and w['id'] in c['requires']
 assert 'egmp-carplay-ev-routing' in c['conflicts']
 assert c['hmgapi']==w['hmgapi']=='>=1.1.0-rc.10'

@@ -79,6 +79,17 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: bash source/tests/run-companion-contract.sh .wireless .tbt .pps
+      - name: Checkout WCP recovery for additional RC12 contract audit
+        if: github.ref == 'refs/heads/rc12'
+        uses: actions/checkout@v4
+        with:
+          repository: Nyx-Asteria/hmgapi-wireless-cp-aa
+          ref: 55a7a2fb9e0f451a06e0300dca1f7a8fd86951a2
+          path: .wireless-recovery
+          persist-credentials: false
+      - name: Audit WCP recovery without promoting release pins
+        if: github.ref == 'refs/heads/rc12'
+        run: bash source/tests/run-companion-contract.sh .wireless-recovery .tbt .pps rc9-recovery-audit
   test:
     runs-on: ubuntu-24.04
     steps:
