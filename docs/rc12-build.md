@@ -1,6 +1,6 @@
 # RC12 candidate build
 
-The RC12 candidate workflow is a full seven-package verification build, not a release. It uses a disposable key; do not install its packages over your existing owner-signed installation. No permanent keys or private logs are uploaded.
+The RC12 candidate workflow is a full seven-package verification build, not a release. It uses a disposable key; do not install its packages over your existing owner-signed installation. No permanent keys or private logs are uploaded. The CI-only PPS copy is labeled 1.0.0-rc.12 so its own production key guard remains intact; owner builds keep PPS 1.0.0 unchanged.
 
 For a vehicle-installable bundle, use the same build script with your existing permanent author key and adjacent .pub, on a disposable clean Linux checkout. Requires JDK 17, Android SDK (ANDROID_HOME, build tools and platform 19), clang/lld/llvm, qemu-system-arm, zip/unzip, mksh and python3-pyelftools. Use the exact green candidate source SHA from the handoff/CI, not a moving branch. Keep key files outside the repository and never paste them into chat.
 

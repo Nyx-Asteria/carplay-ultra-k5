@@ -26,7 +26,48 @@ public final class ThemeContributionLifecycleTest {
         public IdentityStatus identityStatus(){return new IdentityStatus(1,Readiness.REGISTERED,"test");}
         public NegotiationStatus negotiationStatus(){return new NegotiationStatus(1,false,false,true,false,false,false);}
     }
-    public static void main(String[] args){
+    static CarPlayIdentification registry() throws Exception {
+        java.lang.reflect.Constructor<?> ctor=Class.forName("hmgapi.mods.wireless.IdentityRegistry").getDeclaredConstructor();
+        ctor.setAccessible(true);
+        return (CarPlayIdentification)ctor.newInstance();
+    }
+    static Object registryValue(CarPlayIdentification registry,String method) throws Exception {
+        java.lang.reflect.Method m=registry.getClass().getDeclaredMethod(method);
+        m.setAccessible(true);
+        return m.invoke(registry);
+    }
+    static void realRegistryOrder(boolean vehicleFirst) throws Exception {
+        ModContext dipo=new ModContext(),iap2=new ModContext();
+        CarPlayIdentification dipoRegistry=registry(),r=registry();
+        dipo.service=dipoRegistry;
+        iap2.service=r;
+        ThemeContribution display=new ThemeContribution(),identity=new ThemeContribution();
+        check(display.available(dipo),"DiPO API shape available before iAP2 identity");
+        check(dipoRegistry.identityStatus().readiness==CarPlayIdentification.Readiness.UNAVAILABLE,
+                "DiPO does not require or mutate process-local native readiness");
+        CarPlayIdentification.VehicleIdentity v=new CarPlayIdentification.VehicleIdentity("Kia K5",
+                CarPlayIdentification.VehicleIdentity.ENGINE_GASOLINE,new CarPlayIdentification.Connector[0]);
+        if(vehicleFirst)r.registerVehicle("wireless-carplay-aa",v);
+        check(identity.register(iap2),"CPU theme contribution accepted");
+        if(!vehicleFirst)r.registerVehicle("wireless-carplay-aa",v);
+        long generation=r.identityStatus().generation;
+        check(r.negotiationStatus().startRequested&&!r.negotiationStatus().themeBuilt,
+                "StartSession requested is not native construction");
+        check("44C9FA31EC:985:19.0".equals(((CarPlayIdentification.ThemeIdentity)registryValue(r,"theme")).encoded()),"legacy tuple");
+        check(((CarPlayIdentification.VehicleIdentity)registryValue(r,"vehicle")).engineType==v.engineType,"gasoline retained");
+        check(identity.register(iap2)&&r.identityStatus().generation==generation,"duplicate registration must not invalidate generation");
+        iap2.sidebars=false;
+        check(!identity.register(iap2)&&registryValue(r,"theme")==null&&!r.negotiationStatus().startRequested,
+                "Sidebars off withdraws only theme and StartSession");
+        check(registryValue(r,"vehicle")!=null&&r.identityStatus().generation>generation,"gasoline survives theme withdrawal");
+        check(dipoRegistry.identityStatus().generation==0,"separate process registry unaffected");
+        iap2.sidebars=true;
+        check(identity.register(iap2)&&r.negotiationStatus().startRequested,"re-enable registers exact tuple");
+        check(identity.unregister(iap2),"cleanup");
+    }
+    public static void main(String[] args) throws Exception {
+        realRegistryOrder(true);
+        realRegistryOrder(false);
         ModContext m=new ModContext();
         ThemeContribution c=new ThemeContribution();
         Provider p=new Provider();

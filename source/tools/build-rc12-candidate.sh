@@ -147,10 +147,26 @@ sh "$SDK/bin/build-mod.sh" out/staging/wireless-carplay-aa out/wireless-carplay-
 HMGAPI_MOD_BUILD="$PWD/out/wireless-carplay-aa" sh "$SDK/bin/mkmodpkg.sh" out/staging/wireless-carplay-aa "$KEY"
 unzip -p out/packages/wireless-carplay-aa-2.2.1-rc.9.zip files/libcarplayidentity.so | cmp - "$W/files/libcarplayidentity.so"
 # Build PPS using its own regression tests and the same permanent key.
-(cd .pps && HMG_API="$PWD/../.hmgapi" ANDROID_JAR="$AJ" D8="$D8" HMGAPI_SDK="$SDK" HMGAPI_CP="$SDK/lib/hmgapi-engine.jar" PYTHON=/usr/bin/python3 SIGNING_KEY="$KEY" sh build.sh)
-PPS_VERSION=$(python3 -c 'import json; print(json.load(open(".pps/mod.json"))["version"])')
-test "$PPS_VERSION" = "1.0.0"
-cp ".pps/dist/phone-projection-scaling-$PPS_VERSION.zip" out/packages/
+# Stable PPS enforces the permanent author UUID. Only a disposable, explicitly
+# RC-versioned copy is eligible for test signing; never modify the pinned checkout
+# or relax the production guard. Owner mode builds stable 1.0.0 unchanged.
+PPS_SOURCE="$PWD/.pps"
+PPS_VERSION=1.0.0
+test "$(python3 -c 'import json; print(json.load(open(".pps/mod.json"))["version"])')" = "$PPS_VERSION"
+if [ "$MODE" = test ]; then
+  PPS_SOURCE="$PWD/out/pps-ci-test-source"
+  mkdir -p "$PPS_SOURCE"
+  git -C .pps archive HEAD | tar -x -C "$PPS_SOURCE"
+  PPS_VERSION=1.0.0-rc.12
+  python3 - "$PPS_SOURCE/mod.json" "$PPS_VERSION" <<'PY'
+import json,sys
+p=sys.argv[1]
+d=json.load(open(p)); d['version']=sys.argv[2]
+open(p,'w').write(json.dumps(d,indent=2)+'\n')
+PY
+fi
+(cd "$PPS_SOURCE" && HMG_API="$OUT/../.hmgapi" ANDROID_JAR="$AJ" D8="$D8" HMGAPI_SDK="$SDK" HMGAPI_CP="$SDK/lib/hmgapi-engine.jar" PYTHON=/usr/bin/python3 SIGNING_KEY="$KEY" sh build.sh)
+cp "$PPS_SOURCE/dist/phone-projection-scaling-$PPS_VERSION.zip" out/packages/
 # Standalone TBT owns navigation publishing when WCP TBT is disabled.
 # Build the pinned fork using its own policy regressions and our permanent author key.
 TBT_AJ="$ANDROID_HOME/platforms/android-19/android.jar"

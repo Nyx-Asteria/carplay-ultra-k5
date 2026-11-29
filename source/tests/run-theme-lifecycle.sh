@@ -31,7 +31,7 @@ package android.util;
 public final class Log { public static int i(String tag,String message){return 0;} }
 JAVA
 src="$root/source/mod/src/ioniq6/cpclimate"
-javac --release 8 -d "$work/classes" "$api" \
+javac --release 8 -d "$work/classes" "$api" "$(dirname "$api")/../IdentityRegistry.java" \
   "$work/hmgapi/hook/ModContext.java" "$work/android/os/SystemClock.java" "$work/android/util/Log.java" \
   "$src/ThemeContribution.java" "$src/ThemeOwnership.java" "$src/ThemeNegotiation.java" \
   "$root/source/tests/ThemeContributionLifecycleTest.java"
