@@ -13,6 +13,7 @@ javac --release 8 -d "$work" "$api" \
   "$root/source/mod/src/ioniq6/cpclimate/ThemeNegotiation.java" \
   "$root/source/tests/CompanionContractTest.java"
 java -cp "$work" ioniq6.cpclimate.CompanionContractTest
+bash "$root/source/tests/run-theme-lifecycle.sh" "$api"
 python3 - "$root/source/mod/mod.json" "$wcp/wireless-carplay-aa/mod.json" "$wcp/wireless-carplay-aa/settings.json" <<'PY'
 import json,sys
 c,w,s=(json.load(open(p)) for p in sys.argv[1:])
