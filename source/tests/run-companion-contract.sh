@@ -3,7 +3,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 wcp="$(cd "${1:?usage: bash source/tests/run-companion-contract.sh /path/to/pinned-wcp}" && pwd)"
-# Baseline remains the release contract. Recovery is an additional development audit.
+# Baseline remains the RC11 release contract. RC9-final is the RC12 development candidate.
 mode="${4:-baseline}"
 case "$#" in 1|3|4) ;; *) echo "expected WCP [STBT PPS [audit-mode]]" >&2; exit 2;; esac
 case "$mode" in
@@ -11,10 +11,10 @@ case "$mode" in
     pin=3c3d2489b5bd4b8f4b8d37a5a451341701f78bce
     version=2.2.1-rc.7
     ;;
-  rc9-recovery-audit)
+  rc9-final-audit)
     test "$#" -eq 4
-    pin=55a7a2fb9e0f451a06e0300dca1f7a8fd86951a2
-    version=2.2.1-rc.8
+    pin=a443285ae41c76fb48d9d867b1931f925a5b7c51
+    version=2.2.1-rc.9
     ;;
   *) echo "unknown audit mode: $mode" >&2; exit 2;;
 esac
