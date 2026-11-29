@@ -158,7 +158,7 @@ final class SessionLogging {
     static Level level(String message,Category category) {
         String s=message.toLowerCase(Locale.US);
         if(s.contains("failed")||s.contains("didn't authenticate")||s.contains("implausible package"))return Level.ERROR;
-        if(s.contains("bcm unconfirmed")||s.contains("accepted_without_acquisition")||s.contains("request_unconfirmed")||s.contains("observation_incomplete")||s.contains("unsupported stream")||s.contains("timed out")||s.contains("timeout")||s.contains("unavailable")||s.contains("refused")||s.contains("queue full")||s.contains("listener stopped"))return Level.WARN;
+        if(s.contains("bcm unconfirmed")||s.contains("accepted_without_acquisition")||s.contains("request_unconfirmed")||s.contains("observation_incomplete")||s.contains("unsupported stream")||s.contains("observation gap")||s.contains("timed out")||s.contains("timeout")||s.contains("unavailable")||s.contains("refused")||s.contains("queue full")||s.contains("listener stopped"))return Level.WARN;
         if(category==Category.VS_RAW||category==Category.PROJECTION_RAW||s.startsWith("sync phone:")||s.startsWith("sync car:"))return Level.TRACE;
         if(s.startsWith("car reader and sender started")||s.startsWith("vs phone follows")||s.startsWith("vs phone reads ")||s.startsWith("[seat-fan] subscribed")||s.startsWith("[seat-feedback] subscribed")||
            s.startsWith("[radio-api]")||s.startsWith("[radio-sxm] catalog accessor")||s.startsWith("[radio-probe]")||s.startsWith("[video] message #")||

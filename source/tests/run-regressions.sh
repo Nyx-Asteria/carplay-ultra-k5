@@ -34,6 +34,7 @@ run_core_test RuntimeEnvironmentTest
 run_core_test ThemeOwnershipTest
 run_core_test ThemeNegotiationTest
 run_core_test NativeProfileTest
+run_core_test ProjectionCaptureWindowTest
 
 run_core_test VehiclePageStateTest
 
