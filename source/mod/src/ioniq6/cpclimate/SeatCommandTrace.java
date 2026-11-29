@@ -26,7 +26,7 @@ final class SeatCommandTrace {
         if(p==null)return null;
         String result;
         if(p.generation!=generation)result="session changed";
-        else if(actual==p.requested)result=p.before==actual?"already at requested state":"BCM matched";
+        else if(actual==p.requested && actual>=2 && actual<=8)result=p.before==actual?"already at requested state":"BCM matched";
         else if(now-p.started>=TIMEOUT_MS)result=actual<2||actual>8?"BCM unavailable":"BCM unconfirmed";
         else return null;
         pending[side]=null;

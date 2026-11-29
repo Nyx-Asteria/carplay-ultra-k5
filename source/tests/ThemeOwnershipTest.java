@@ -6,7 +6,10 @@ public final class ThemeOwnershipTest {
         check(o.owner()==null && !o.confirmed(null));
         o.begin(first);check(o.owner()==first && !o.confirmed(first));
         o.confirm();check(o.confirmed(first) && !o.confirmed(second));
+        check(!o.needsRegistration(null) && !o.needsRegistration(first) && o.needsRegistration(second));
+        check(o.owner()==first && o.confirmed(first));
         o.uncertain();check(o.owner()==first && !o.confirmed(first));
+        check(o.needsRegistration(first) && !o.needsRegistration(null));
         try{o.begin(second);throw new AssertionError("overwrote uncertain owner");}catch(IllegalStateException expected){}
         o.clear();check(o.owner()==null && !o.confirmed(first));
         o.begin(second);o.uncertain();check(o.owner()==second && !o.confirmed(second));

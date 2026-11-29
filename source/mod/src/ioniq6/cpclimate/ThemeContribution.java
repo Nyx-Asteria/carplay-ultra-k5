@@ -29,7 +29,18 @@ final class ThemeContribution {
 
     synchronized boolean register(ModContext mod) {
         try {
-            Object service = mod.use(PROVIDER, SERVICE);
+            return registerResolved(mod, mod.use(PROVIDER, SERVICE));
+        } catch (RuntimeException e) {
+            mod.error("Ultra theme provider lookup failed", e);
+            return false;
+        } catch (LinkageError e) {
+            mod.error("Ultra theme provider lookup linkage failed", e);
+            return false;
+        }
+    }
+
+    private synchronized boolean registerResolved(ModContext mod, Object service) {
+        try {
             if (service == null) { mod.log("[theme] shared identity service unavailable"); return false; }
             if (ownership.confirmed(service)) return true;
             if (ownership.owner() != null && !unregister(mod)) return false;
@@ -108,8 +119,9 @@ final class ThemeContribution {
                         }
                         synchronized (ThemeContribution.this) {
                             if (observer != Thread.currentThread()) return;
-                            if (service == null) unregister(mod);
-                            else if (!ownership.confirmed(service)) register(mod);
+                            // A missing lookup is not an explicit withdrawal. Removing a live
+                            // contribution invalidates WCP's native generation.
+                            if (ownership.needsRegistration(service)) registerResolved(mod, service);
                         }
                         boolean owned;
                         synchronized (ThemeContribution.this) {

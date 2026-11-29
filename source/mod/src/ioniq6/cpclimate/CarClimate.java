@@ -347,7 +347,7 @@ final class CarClimate extends Thread implements VehicleState.Car {
         if (passenger && CpClimate.sessionActive && generation == CpClimate.sessionGeneration)
             out.log(passengerTrace.accepted(c.a == ClimateMap.FRONT_PASSENGER_C,c.b,generation,dispatchedAt));
         if (c.kind == ClimateMap.SEAT && CpClimate.sessionActive && generation == CpClimate.sessionGeneration)
-            out.log(seatTrace.accepted(c.a == ClimateMap.SET_DRIVER_SEAT ? 0 : 1, c.b, seatBefore, generation, android.os.SystemClock.elapsedRealtime()));
+            out.log(seatTrace.accepted(c.a == ClimateMap.SET_DRIVER_SEAT ? 0 : 1, c.b, seatBefore, generation, dispatchedAt));
         return true;
     }
 
