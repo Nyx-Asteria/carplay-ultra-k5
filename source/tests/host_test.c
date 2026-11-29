@@ -118,10 +118,13 @@ static long long m_get_int(const void *d, const void *k, int *err) {
 static int add_stream_fail;
 static int m_add_stream(const void *reply, const void *stream);
 static char lastlog[512];
+static int setup_profile_mode = -1;
 static int vspi_file_logs, vspi_fallback_logs, discovery_logs;
 static char discovery_log[512];
 static void m_log(void *cat, const char *fn, int level, const char *fmt, ...) {
     va_list ap; va_start(ap, fmt); vsnprintf(lastlog, sizeof lastlog, fmt, ap); va_end(ap);
+    const char *profile = strstr(lastlog,"SETUP display profile configured=");
+    if (profile) sscanf(profile,"SETUP display profile configured=%d",&setup_profile_mode);
     if (strstr(lastlog,"RCS discovery ")) { discovery_logs++; snprintf(discovery_log,sizeof discovery_log,"%s",lastlog); }
     if (strstr(lastlog, "from files/cpc-vspi.bplist")) vspi_file_logs++;
     if (strstr(lastlog, "cpc-vspi.bplist not used")) vspi_fallback_logs++;
@@ -736,6 +739,7 @@ int main(void) {
     Str *kf = str("features"); m_set(req, kf, feat); m_release(feat);
     cpc_setup_hook(req, rep);
     const Arr *echo = g(rep, "enabledFeatures");
+    CHECK("SETUP diagnostic stock profile", setup_profile_mode == 0);
     CHECK("reply enabledFeatures == [vehicleStateProtocol], no features key", !g(rep, "features") && echo && echo->n == 1 && !strcmp(s_of(echo->v[0]), "vehicleStateProtocol"));
     m_release(rep);
     {
@@ -758,12 +762,14 @@ int main(void) {
         cpc_setup_hook(limited,rep);
         echo=g(rep,"enabledFeatures");
         CHECK("generic cluster still requires ViewAreas offer",echo && echo->n==1);
+        CHECK("SETUP diagnostic virtual profile",setup_profile_mode == 1);
         m_release(rep);
         uf=fopen(DIR "cpc-ultra","w");
         if(uf){fputs("2\n",uf);fclose(uf);}
         rep=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
         cpc_setup_hook(limited,rep);
         echo=g(rep,"enabledFeatures");
+        CHECK("SETUP diagnostic themed profile",setup_profile_mode == 2);
         CHECK("themed sidebars restore ViewAreas without offer, not altScreen",echo && echo->n==2
               && !strcmp(s_of(echo->v[0]),"vehicleStateProtocol") && !strcmp(s_of(echo->v[1]),"viewAreas"));
         m_release(rep);m_release(limited);

@@ -10,6 +10,18 @@ public final class ProjectionLogCaptureTest {
         check(ProjectionLogCapture.classify("I CPULCrossProcess: [radio-sxm] live metadata bridge failed: private text")==null);
         check(ProjectionLogCapture.classify("I CPULCrossProcess: [radio-sxm] artwork unavailable: secret=abc")==null);
         check(ProjectionLogCapture.classify("SETUP token=private")==null);
+        String profile=" (0 stock, 1 virtual, 2 themed)";
+        for(int mode=0;mode<=2;mode++){
+            String info="/info display profile requested="+mode+" applied="+mode;
+            String setup="SETUP display profile configured="+mode;
+            check(("[projection-theme] INFO display profile requested="+mode+" applied="+mode).equals(ProjectionLogCapture.classify("11-28 12:00:00.000  1  2 I TccCarPlay: cp-climate: "+info+profile)));
+            check(("[projection-theme] "+setup).equals(ProjectionLogCapture.classify("cp-climate: "+setup+profile)));
+            check(ProjectionLogCapture.classify("cp-climate: "+info+profile+" secret=private")==null);
+            check(ProjectionLogCapture.classify("cp-climate: "+setup+profile+" secret=private")==null);
+        }
+        check("[projection-theme] INFO display profile requested=2 applied=0".equals(ProjectionLogCapture.classify("cp-climate: /info display profile requested=2 applied=0"+profile)));
+        check(ProjectionLogCapture.classify("cp-climate: /info display profile requested=3 applied=0"+profile)==null);
+        check(ProjectionLogCapture.classify("cp-climate: SETUP display profile configured=private"+profile)==null);
         String offered=ProjectionLogCapture.classify("cp-climate: SETUP: the phone offers vehicleStateProtocol 1, altScreen 1, viewAreas 0, uiSync 1, iAPChannel 0, videoPlayback 1, hevc 0 (Ultra experiment on, iAPChannel experiment off, uiSync experiment on)");
         check(offered.contains("videoPlayback=1")&&offered.contains("viewAreas=0"));
         String enabled=ProjectionLogCapture.classify("cp-climate: SETUP reply has enabledFeatures [vehicleStateProtocol, uiSync]");

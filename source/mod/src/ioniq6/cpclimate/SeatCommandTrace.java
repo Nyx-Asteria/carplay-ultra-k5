@@ -21,15 +21,28 @@ final class SeatCommandTrace {
         return (old!=null?old.prefix()+" superseded by #"+p.id+"; ":"")+p.prefix()
             +" binder=accepted requested="+requested+" before="+before+" generation="+generation;
     }
-    synchronized String observe(int side,int actual,long generation,long now) {
+    /** Terminal observation; an independent USM sample is useful only after a BCM timeout. */
+    static final class Observation {
+        final Pending command;
+        final String text;
+        final boolean sampleUsm;
+        Observation(Pending command,String text,boolean sampleUsm) {
+            this.command=command; this.text=text; this.sampleUsm=sampleUsm;
+        }
+    }
+    synchronized Observation observe(int side,int actual,long generation,long now) {
         Pending p=pending[side];
         if(p==null)return null;
         String result;
+        boolean sampleUsm=false;
         if(p.generation!=generation)result="session changed";
         else if(actual==p.requested && actual>=2 && actual<=8)result=p.before==actual?"already at requested state":"BCM matched";
-        else if(now-p.started>=TIMEOUT_MS)result=actual<2||actual>8?"BCM unavailable":"BCM unconfirmed";
+        else if(now-p.started>=TIMEOUT_MS) {
+            result=actual<2||actual>8?"BCM unavailable":"BCM unconfirmed";
+            sampleUsm=true;
+        }
         else return null;
         pending[side]=null;
-        return p.prefix()+" "+result+" requested="+p.requested+" actual="+actual+" elapsed="+Math.max(0,now-p.started)+"ms";
+        return new Observation(p,p.prefix()+" "+result+" requested="+p.requested+" actual="+actual+" elapsed="+Math.max(0,now-p.started)+"ms",sampleUsm);
     }
 }

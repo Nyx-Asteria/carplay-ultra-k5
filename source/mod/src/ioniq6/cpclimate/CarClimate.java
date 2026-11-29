@@ -303,13 +303,10 @@ final class CarClimate extends Thread implements VehicleState.Car {
         long dispatchedAt = android.os.SystemClock.elapsedRealtime();
         int seatBefore = -1;
         if (c.kind == ClimateMap.SEAT) {
-            IBinder bodyService = service(BCM);
-            int before = bodyService == null ? -1 : bodyInt(bodyService,
-                    c.a == ClimateMap.SET_DRIVER_SEAT ? txDriverSeat : txPassengerSeat);
+            boolean driver = c.a == ClimateMap.SET_DRIVER_SEAT;
+            int before = readSeatDiagnostic(false, driver);
             seatBefore = before;
-            IBinder usmService = service(USM);
-            int usmBefore = usmService == null ? -1 : seat(usmService,
-                    c.a == ClimateMap.SET_DRIVER_SEAT ? txUsmDriverState : txUsmPassengerState);
+            int usmBefore = readSeatDiagnostic(true, driver);
             out.log("[seat-dispatch] side=" + (c.a == ClimateMap.SET_DRIVER_SEAT ? "driver" : "passenger")
                     + " transaction=" + (c.a == ClimateMap.SET_DRIVER_SEAT ? txSetDriverSeat : txSetPassengerSeat)
                     + " before=" + before + " usmBefore=" + usmBefore + " requested=" + c.b);
@@ -421,10 +418,10 @@ final class CarClimate extends Thread implements VehicleState.Car {
                 ClimateMap.Reading r = read();
                 if (r == null || generation != CpClimate.sessionGeneration) continue;
                 long now = android.os.SystemClock.elapsedRealtime();
-                String driverResult = seatTrace.observe(0, r.driverSeat, generation, now);
-                String passengerResult = seatTrace.observe(1, r.passengerSeat, generation, now);
-                if (driverResult != null) out.log(driverResult);
-                if (passengerResult != null) out.log(passengerResult);
+                SeatCommandTrace.Observation driverResult = seatTrace.observe(0, r.driverSeat, generation, now);
+                SeatCommandTrace.Observation passengerResult = seatTrace.observe(1, r.passengerSeat, generation, now);
+                logSeatObservation(driverResult);
+                logSeatObservation(passengerResult);
                 String tempResult = passengerTrace.observe(r.temperatureSample == null ? null : r.temperatureSample.passenger,r.passengerRaw,r.unit,r.sync,generation,now);
                 if (tempResult != null) out.log(tempResult);
                 Map<Long, Object> values = ClimateMap.toCarPlay(r);
@@ -441,6 +438,29 @@ final class CarClimate extends Thread implements VehicleState.Car {
                 if (failures++ < 5) out.log("CAR read failed: " + t);
             }
         }
+    }
+
+    // Diagnostic lookups must not turn a missing readback into a withheld write.
+    static int readSeatDiagnostic(boolean usm, boolean driver) {
+        try {
+            IBinder b=service(usm ? USM : BCM);
+            if(b==null)return -1;
+            return usm ? seat(b,driver ? txUsmDriverState : txUsmPassengerState)
+                       : bodyInt(b,driver ? txDriverSeat : txPassengerSeat);
+        } catch (Exception e) { return -1; }
+        catch (LinkageError e) { return -1; }
+    }
+
+    private void logSeatObservation(SeatCommandTrace.Observation result) {
+        if(result==null)return;
+        out.log(result.text);
+        SeatCommandTrace.Pending p=result.command;
+        if(!result.sampleUsm || !SeatCommandTrace.sessionMatches(p.generation,CpClimate.sessionGeneration,CpClimate.sessionActive))return;
+        // One extra read per terminal timeout, never per poll or as a retry.
+        // A subsequent command may have changed the raw value; do not infer actuation.
+        int raw=readSeatDiagnostic(true,p.side==0);
+        if(SeatCommandTrace.sessionMatches(p.generation,CpClimate.sessionGeneration,CpClimate.sessionActive))
+            out.log(p.prefix()+" USM timeout follow-up raw="+raw+" generation="+p.generation);
     }
 
     /** which of the car's calls this firmware has, and whether they are the Ioniq 6's (CEEV 260507) numbers */
@@ -668,7 +688,7 @@ final class CarClimate extends Thread implements VehicleState.Car {
         Parcel data = Parcel.obtain(), reply = Parcel.obtain();
         try {
             data.writeInterfaceToken(USM_IFACE);
-            usm.transact(code, data, reply, 0);
+            if (!usm.transact(code, data, reply, 0)) return -1;
             reply.readException();
             return reply.readInt();
         } catch (Throwable t) {
