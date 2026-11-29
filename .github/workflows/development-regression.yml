@@ -1,7 +1,7 @@
 name: Development regression
 on:
   push:
-    branches: [k5-compatibility, rc11, rc11-consolidated-v2, rc11-final, rc12]
+    branches: [k5-compatibility, rc11, rc11-consolidated-v2, rc11-final, rc12, rc12-final]
     paths:
       - 'source/mod/src/**'
       - 'source/mod/recipes/**'
@@ -80,7 +80,7 @@ jobs:
           java-version: '17'
       - run: bash source/tests/run-companion-contract.sh .wireless .tbt .pps
       - name: Checkout consolidated WCP RC9 candidate for RC12 contract audit
-        if: github.ref == 'refs/heads/rc12'
+        if: github.ref == 'refs/heads/rc12' || github.ref == 'refs/heads/rc12-final'
         uses: actions/checkout@v4
         with:
           repository: Nyx-Asteria/hmgapi-wireless-cp-aa
@@ -88,7 +88,7 @@ jobs:
           path: .wireless-rc9
           persist-credentials: false
       - name: Audit WCP RC9 candidate without changing RC11 release pins
-        if: github.ref == 'refs/heads/rc12'
+        if: github.ref == 'refs/heads/rc12' || github.ref == 'refs/heads/rc12-final'
         run: bash source/tests/run-companion-contract.sh .wireless-rc9 .tbt .pps rc9-final-audit
   test:
     runs-on: ubuntu-24.04

@@ -1,0 +1,124 @@
+name: RC12 permanently signed release bundle
+on:
+  push:
+    branches: [rc12-final]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish verified owner-signed RC12 (manual default: artifact only)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.ref == 'refs/heads/rc12-final' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/rc12-final' && github.event.head_commit.message == 'Release 1.0.0-rc.12'))
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Open-HMG/HMG-API
+          ref: daa083717f07565ba16dc8a4d26291b7d68d3bf4
+          path: .hmgapi
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Nyx-Asteria/hmgapi-comfort
+          ref: 2724ac576da1f05991efdd34a8182fb7651c86bb
+          path: .comfort
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Nyx-Asteria/HMG-IconDump
+          ref: 55e8de065f32776ab9eb466207364e0bb66bf29b
+          path: .collector
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Nyx-Asteria/hmgapi-wireless-cp-aa
+          ref: a443285ae41c76fb48d9d867b1931f925a5b7c51
+          path: .wireless
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Nyx-Asteria/Phone-Projection-Scaling
+          ref: bd57be364d95d9542b5aaf81269fa2b8dc1d35e2
+          path: .pps
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Nyx-Asteria/Standalone_TBT
+          ref: fac2ec367028a97334d548c53d5930d768ec2694
+          path: .tbt
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            source/mod/tools/video/libs
+            source/mod/tools/video/r8.jar
+          key: cpul-video-${{ runner.os }}-${{ hashFiles('source/mod/tools/video/fetch-libs.sh') }}
+      - name: Build pinned SDK and install regression tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -yq clang lld llvm qemu-system-arm zip unzip mksh python3-pyelftools
+          (cd .hmgapi && ./build.sh sdk)
+          mkdir -p out/sdk
+          unzip -q .hmgapi/out/dist/hmgapi-mod-sdk-*.zip -d out/sdk
+      - name: Build and verify all seven packages with permanent author key
+        shell: bash
+        env:
+          MOD_KEY: ${{ secrets.MOD_KEY }}
+          MOD_KEY_PUB: ${{ secrets.MOD_KEY_PUB }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KEY="$RUNNER_TEMP/rc12-author.key"
+          trap 'rm -f "$KEY" "$KEY.pub"' EXIT
+          test -n "$MOD_KEY" && test -n "$MOD_KEY_PUB"
+          printf '%s' "$MOD_KEY" | base64 -d > "$KEY"
+          printf '%s' "$MOD_KEY_PUB" | base64 -d > "$KEY.pub"
+          unset MOD_KEY MOD_KEY_PUB
+          test "$(java -cp out/sdk/lib/hmgapi-engine.jar hmgapi.engine.Signing uuid "$KEY.pub")" = d515981b-afc8-8230-ae0f-62d32de366bc
+          bash source/tools/build-rc12-candidate.sh owner "$KEY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rc12-signed-packages-${{ github.sha }}
+          path: out/release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: package
+    if: github.ref == 'refs/heads/rc12-final' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'push' && github.ref == 'refs/heads/rc12-final' && github.event.head_commit.message == 'Release 1.0.0-rc.12'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: rc12-signed-packages-${{ github.sha }}
+          path: release
+      - name: Publish verified RC12 vehicle-testing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum --strict -c SHA256SUMS.txt
+          grep -Fx "cpul=$TARGET" BUILD-PROVENANCE.txt
+          grep -Fx "signing_mode=owner" BUILD-PROVENANCE.txt
+          grep -Fx "author_uuid=d515981b-afc8-8230-ae0f-62d32de366bc" BUILD-PROVENANCE.txt
+          test ! -e SIGNING-NOTICE.md
+          test "$(find . -maxdepth 1 -name '*.zip' | wc -l)" -eq 8
+          unzip -t CarPlay-Ultra-Lite-K5-1.0.0-rc.12-testing-bundle.zip
+          gh release create v1.0.0-rc.12 ./*.zip SHA256SUMS.txt BUILD-PROVENANCE.txt ./*.md --target "$TARGET" --title "CarPlay Ultra K5 1.0.0-rc.12" --latest --notes-file CHANGELOG.md

@@ -32,3 +32,25 @@ for i, line in enumerate(lines):
     blocks += 1
 assert blocks >= 4
 print("Release workflow structure and", blocks, "shell blocks passed")
+
+# RC12 must use the permanent signing identity and publish only after verified packaging.
+candidate = (root / ".github/workflows/rc12-candidate.yml").read_text()
+script = (root / "source/tools/build-rc12-candidate.sh").read_text()
+assert "branches: [rc12-final]" in candidate and "default: false" in candidate
+assert "needs: package" in candidate and "--latest" in candidate
+assert "--prerelease" not in candidate and "--draft" not in candidate
+assert "secrets.MOD_KEY" in candidate and "secrets.MOD_KEY_PUB" in candidate
+assert 'build-rc12-candidate.sh owner "$KEY"' in candidate
+assert "keygen" not in candidate and "keygen" not in script
+assert 'test "$MODE" = owner' in script
+assert "1.0.0-rc.12" in script and "phone-projection-scaling-1.0.0.zip" in script
+assert "pps-ci-test-source" not in script
+subprocess.run(["bash", "-n"], input=script, text=True, check=True)
+lines=candidate.splitlines()
+for i,line in enumerate(lines):
+    if line.strip()!="run: |": continue
+    indent=len(line)-len(line.lstrip())
+    end=i+1
+    while end<len(lines) and (not lines[end].strip() or len(lines[end])-len(lines[end].lstrip())>indent): end+=1
+    subprocess.run(["bash","-n"],input=textwrap.dedent("\n".join(lines[i+1:end]))+"\n",text=True,check=True)
+print("RC12 owner-signing gates and shell syntax passed")

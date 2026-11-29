@@ -1,5 +1,26 @@
 # Changelog
 
+## K5 1.0.0-rc.12 (vehicle-test candidate; not vehicle verified)
+
+### Projection and Sidebars
+- Preserve verified stock/generic Ultra paths, themed display registration and independent UI Sync ownership; restore legacy themed ViewAreas negotiation while leaving generic Ultra offer-gated. Keep receiver 950.7.1 and existing theme identity.
+- Fence theme contribution registration against settings changes before lookup, insertion and after provider callback; retain uncertain withdrawal ownership and avoid interpreting registration or builder evidence as phone acceptance.
+- Retain native INFO requested/applied display mode and SETUP configured mode in sanitized logs; add actual-consumer lifecycle regression fixtures against the pinned provider API.
+- Integrate exact consolidated WCP 2.2.1-rc.9 (a443285): legacy serializer restoration, atomic shared identity/StartSession, Bluetooth scheduling and iAP2 service recovery, startup/native evidence and process lifetime observation. See the companion's [RC9 changelog](https://github.com/Nyx-Asteria/hmgapi-wireless-cp-aa/blob/a443285ae41c76fb48d9d867b1931f925a5b7c51/.github/release-notes/v2.2.1-rc.9.md).
+- No proof of visible Sidebars or reliable vehicle startup until the controlled test matrix is run. UI Sync, wallpaper and FileTransfer remain experimental/unverified.
+
+### Diagnostics and climate
+- Preserve bounded local session logs, verified USB export, idle and failed-reconnect evidence every 30 seconds when new non-heartbeat evidence exists. At most four idle reports; never evict an established session to admit one.
+- Recover up to ten seconds of unread logcat evidence on reader restart, with timestamp high-water bounds and explicit gap warnings. No guarantee of complete capture or abrupt process-death persistence.
+- Isolate seat diagnostic readback failures from dispatch, check Binder read acceptance and sample USM once when authoritative BCM confirmation times out. Include display and seat milestones in summaries.
+- Driver seat actuation remains unconfirmed; passenger path previously observed working, retained. No speculative command mapping changes or weakening of OEM, session or Park guards. Further low-risk seat improvements allowed; full seat recovery is not a candidate gate.
+
+### Bundle and validation
+- Seven packages: CPU K5 RC12, WCP RC9, pinned STBT RC4, PPS 1.0.0, Comfort, incremental firmware collector and compatibility checker. Exact source SHAs in build provenance.
+- Full development CI tests CPU against the legacy WCP RC7 baseline and the exact consolidated RC9 candidate; native recipe collision and navigation ownership checks remain mandatory.
+- All seven packages use the existing permanent author UUID for an in-place upgrade. RC12 release workflow verifies signatures, exact package versions, native payloads and checksums before normal Latest publication; actual vehicle validation remains outstanding.
+- See [RC12 vehicle testing](docs/rc12-testing.md). Preserve logs before replacing packages; do not uninstall or clear data to gather evidence.
+
 ## K5 1.0.0-rc.11 (development candidate; not released)
 
 - Reworked bounded session diagnostics and USB evidence, including initial theme registration, native feature negotiation, per-panel sync and virtual cluster lifecycle; redacted companion configuration and phone choices.

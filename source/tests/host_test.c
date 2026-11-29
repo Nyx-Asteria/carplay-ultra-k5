@@ -772,6 +772,27 @@ int main(void) {
         CHECK("SETUP diagnostic themed profile",setup_profile_mode == 2);
         CHECK("themed sidebars restore ViewAreas without offer, not altScreen",echo && echo->n==2
               && !strcmp(s_of(echo->v[0]),"vehicleStateProtocol") && !strcmp(s_of(echo->v[1]),"viewAreas"));
+        m_release(rep);
+        /* SETUP must not depend on a previous successful INFO invocation.
+         * Exercise a fresh themed INFO after SETUP, then repeat SETUP. */
+        Dict *order_info=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+        Arr *order_displays=(Arr *)m_new_arr(0,0,&cb_arr);
+        Dict *order_main=display("stock-center",1920,720,292,110);
+        m_append(order_displays,order_main);m_release(order_main);
+        Str *order_key=str("displays");
+        m_set(order_info,order_key,order_displays);m_release(order_key);m_release(order_displays);
+        cpc_info_hook(order_info);
+        const Arr *order_result=g(order_info,"displays");
+        CHECK("SETUP before INFO keeps themed center and cluster registration",
+              order_result && order_result->n==2
+              && !strcmp(s_of(g(order_result->v[0],"uuid")),"Center_Display")
+              && !strcmp(s_of(g(order_result->v[1],"uuid")),"Cluster_Display"));
+        m_release(order_info);
+        rep=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+        cpc_setup_hook(limited,rep);
+        echo=g(rep,"enabledFeatures");
+        CHECK("SETUP after INFO still offers themed ViewAreas",echo && echo->n==2
+              && !strcmp(s_of(echo->v[1]),"viewAreas"));
         m_release(rep);m_release(limited);
         remove(DIR "cpc-ultra");
         for(int wide=1;wide<=2;wide++){
