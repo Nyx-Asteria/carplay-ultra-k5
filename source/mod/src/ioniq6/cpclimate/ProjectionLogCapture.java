@@ -108,12 +108,15 @@ final class ProjectionLogCapture extends Thread {
         return null;
     }
     public void run(){
+        ProjectionCaptureWindow window=new ProjectionCaptureWindow();
         while(!isInterrupted()){
             Process p=null;
             try{
-                // API 19 logcat has no reliable --pid or -T option; reject stale backlog by timestamp.
-                long started=System.currentTimeMillis();
+                // API 19 logcat has no reliable --pid or -T option.
+                // On retry recover a bounded portion of unread evidence, not old sessions.
+                boolean retry=window.begin(System.currentTimeMillis());
                 p=new ProcessBuilder("logcat","-v","threadtime","-s","TccCarPlay:*","CPULCrossProcess:I").redirectErrorStream(true).start();
+                if(retry)sink.projection("[projection] native log reader restarted; bounded replay");
                 BufferedReader in=new BufferedReader(new InputStreamReader(p.getInputStream(),"UTF-8"));
                 SimpleDateFormat date=new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS",Locale.US);
                 date.setLenient(false);
@@ -126,12 +129,12 @@ final class ProjectionLogCapture extends Thread {
                         try{
                             int year=Calendar.getInstance().get(Calendar.YEAR);
                             long at=date.parse(year+"-"+line.substring(0,18)).getTime();
-                            if(at<started-1000||at>System.currentTimeMillis()+1000)continue;
+                            if(!window.accept(at,System.currentTimeMillis()))continue;
                             sink.projection(event,at);
                         }catch(Exception ignored){continue;}
                     }
                 }finally{in.close();}
-                sink.projection("[projection] native log reader ended");
+                sink.projection("[projection] native log reader ended; observation gap");
             }catch(Exception e){sink.projection("[projection] native log reader unavailable");}
             finally{if(p!=null)p.destroy();}
             try{Thread.sleep(5000);}catch(InterruptedException e){return;}

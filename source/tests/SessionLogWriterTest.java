@@ -22,8 +22,11 @@ public final class SessionLogWriterTest {
             w.record(7,ERROR,RADIO,"failed");
             w.record(7,INFO,THEMES,"[theme-sync] negotiated traffic panels=[Cluster_Display]");
             w.record(7,INFO,THEMES,"[projection-theme] offered altScreen=1");
+            w.record(7,INFO,THEMES,"[projection-theme] INFO display profile requested=2 applied=0");
+            w.record(7,INFO,THEMES,"[projection-theme] SETUP display profile configured=2");
             w.record(7,INFO,THEMES,"[listener] cluster ready port=7132 elapsed_ms=1");
             w.record(7,INFO,CLIMATE,"[seat-command] #1 driver BCM matched requested=8 actual=8");
+            w.record(7,INFO,CLIMATE,"[seat-command] #2 driver USM timeout follow-up raw=7 generation=7");
             long observedEnd=System.currentTimeMillis();
             w.record(7,INFO,CORE,"late teardown closed");
             w.finishAt(7,"unknown",3,observedEnd);
@@ -45,9 +48,39 @@ public final class SessionLogWriterTest {
             check(summary.contains("setup_offered="));
             check(summary.contains("cluster_listener_ready="));
             check(summary.contains("last_seat_bcm_result="));
-            check(summary.contains("events_themes=3"));
+            check(summary.contains("events_themes=5"));
+            check(summary.contains("info_display_profile=")&&summary.contains("setup_display_profile="));
+            check(summary.contains("last_seat_usm_timeout="));
             check(summary.contains("error_count=1"));
             check(summary.contains("first_event_ms="+nativeAt));
+            // Repeated idle reports cannot crowd out an established session.
+            SessionLogWriter idle=new SessionLogWriter(root);
+            for(int i=0;i<6;i++){
+                idle.start(0,"report_kind=startup_only; session_established=false");
+                idle.record(0,INFO,CORE,"idle evidence "+i);
+                idle.finish(0,"idle report",0);
+            }
+            idle.shutdown();check(idle.await(10000));check(idle.failure()==null);
+            int reports=0;
+            for(File f:root.listFiles())if(f.getName().contains("_session-0_")&&SessionUsbExport.sessionName(f.getName()))reports++;
+            check(reports==SessionLogWriter.MAX_STARTUP_REPORTS&&session.isDirectory());
+            // Fill the remaining capacity with established records; idle admission
+            // must decline rather than delete any of them.
+            for(File f:root.listFiles())if(f.getName().contains("_session-0_"))SessionLogWriter.delete(f);
+            for(int i=0;i<SessionLogWriter.MAX_SESSIONS-1;i++){
+                File established=new File(root,"2026-01-01_00-00-00_session-"+(100+i)+"_"+java.util.UUID.randomUUID());
+                check(established.mkdir());
+            }
+            SessionLogWriter full=new SessionLogWriter(root);
+            full.start(0,"report_kind=startup_only");
+            full.record(0,INFO,CORE,"should not replace a real session");
+            full.finish(0,"idle report",0);
+            full.shutdown();check(full.await(10000));check(full.failure()==null);
+            int real=0;
+            for(File f:root.listFiles())if(SessionUsbExport.sessionName(f.getName())){
+                check(!f.getName().contains("_session-0_"));real++;
+            }
+            check(real==SessionLogWriter.MAX_SESSIONS&&session.isDirectory());
             System.out.println("SessionLogWriterTest passed");
         }finally{SessionLogWriter.delete(root);}
     }
