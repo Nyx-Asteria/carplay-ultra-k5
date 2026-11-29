@@ -24,6 +24,22 @@ public final class PreSessionEventsTest {
         check(q.snapshot(120001,0).size()==1);
         check(q.drain(120001,0).size()==1);
         check(q.snapshot(120001,0).isEmpty());
+        q.add("first failure",130000,130000,0);
+        q.add("[theme] negotiation snapshot unavailable",130001,130001,0);
+        check(q.checkpoint(130002,0).size()==2);
+        check(q.checkpoint(130003,0).isEmpty());
+        q.add("[theme] negotiation snapshot unavailable",140000,140000,0);
+        check(q.checkpoint(140001,0).isEmpty());
+        // A later reconnect failure, even after a previous established session.
+        q.add("later failure",150000,150000,0);
+        check(q.checkpoint(150001,145000).size()==1);
+        check(q.drain(150001,145000).size()==1);
+        q.add("post-session failure",160000,160000,0);
+        check(q.checkpoint(160001,155000).size()==1);
+        check(q.drain(160002,155000).size()==1);
+        // Delayed arrival with an older timestamp must still be a new event.
+        q.add("late native evidence",159999,160003,0);
+        check(q.checkpoint(160003,155000).size()==1);
         System.out.println("PreSessionEventsTest passed");
     }
 }

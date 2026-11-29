@@ -19,7 +19,6 @@ final class SessionLogging {
     private final java.util.concurrent.ScheduledExecutorService timer=java.util.concurrent.Executors.newSingleThreadScheduledExecutor(new java.util.concurrent.ThreadFactory(){public Thread newThread(Runnable r){Thread t=new Thread(r,"cpul-log-teardown");t.setDaemon(true);return t;}});
     private final PreSessionEvents preSession=new PreSessionEvents();
     private long sessionStartedAt, previousEndedAt;
-    private boolean observedSession;
     private static final long STARTUP_SNAPSHOT_SECONDS=30;
 
     SessionLogging(ModContext mod, File files, String androidBuild, String environment) {
@@ -42,7 +41,7 @@ final class SessionLogging {
         policy=new SessionLogPolicy(categories);
         writer=enabled?new SessionLogWriter(new File(files,"cpul-session-logs"),
             usb?new SessionUsbExport(new SessionUsbDestination()):null,categories):null;
-        if(writer!=null)timer.schedule(new Runnable(){public void run(){snapshotStartup();}},STARTUP_SNAPSHOT_SECONDS,java.util.concurrent.TimeUnit.SECONDS);
+        if(writer!=null)timer.scheduleWithFixedDelay(new Runnable(){public void run(){snapshotStartup();}},STARTUP_SNAPSHOT_SECONDS,STARTUP_SNAPSHOT_SECONDS,java.util.concurrent.TimeUnit.SECONDS);
         if(writer!=null)timer.scheduleWithFixedDelay(new Runnable(){public void run(){reportWriterHealth();}},5,5,java.util.concurrent.TimeUnit.SECONDS);
     }
     private String lastWriterFailure,lastExportFailure;
@@ -59,23 +58,25 @@ final class SessionLogging {
             }
         }catch(RuntimeException ignored){ /* health monitoring must not stop the teardown timer */ }
     }
-    /** One bounded startup-only report if no established session was observed. */
+    /** Periodic idle evidence, including failed reconnects after an earlier session.
+     * A report is not proof that a connection attempt occurred. */
     private synchronized void snapshotStartup() {
-        if(writer==null||observedSession||generation>=0)return;
+        if(writer==null||generation>=0)return;
         long now=System.currentTimeMillis();
+        java.util.List<PreSessionEvents.Event> events=preSession.checkpoint(now,previousEndedAt);
+        if(events.isEmpty())return;
         SessionLogPolicy startupPolicy=new SessionLogPolicy(SessionLogPolicy.diagnosticCategories(
             mod.settingBoolean("diagnostic_detail",true),mod.settingBoolean("diagnostic_packets",false)));
         writer.start(0,metadata+"; report_kind=startup_only; session_established=false");
-        for(PreSessionEvents.Event e:preSession.snapshot(now,previousEndedAt)) {
+        for(PreSessionEvents.Event e:events) {
             Category category=category(e.message);
             Level level=level(e.message,category);
             String safe=startupPolicy.accept(level,category,e.message,e.at);
             if(safe!=null)writer.recordAt(0,level,category,safe,e.at);
         }
-        writer.finishAt(0,"startup snapshot; no session observed at capture time",startupPolicy.suppressed(),now);
+        writer.finishAt(0,"idle startup evidence; no established session at capture time",startupPolicy.suppressed(),now);
     }
     synchronized void start(long id) {
-        observedSession=true;
         if(generation==id)return;
         if(generation>=0)closeNow(endingReason==null?"superseded by new session":endingReason);
         policy.reset(); generation=id; sessionStartedAt=System.currentTimeMillis();

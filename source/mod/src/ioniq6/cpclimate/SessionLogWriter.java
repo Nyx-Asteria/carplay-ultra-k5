@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicLong;
 /** Single writer; callers never perform disk IO. One instance owns one local spool. */
 final class SessionLogWriter {
     static final int MAX_SESSIONS = 20;
+    static final int MAX_STARTUP_REPORTS = 4;
     static final long MAX_TOTAL = 64L * 1024 * 1024;
     static final long MAX_SESSION = 8L * 1024 * 1024;
     static final int MAX_QUEUE = 2048;
@@ -143,7 +144,10 @@ final class SessionLogWriter {
     }
     private static long androidIndependentMonotonic(){ return System.nanoTime()/1000000L; }
     private void begin(Event e) throws IOException {
-        prune(true);
+        if(e.generation==0) {
+            // Idle reports may replace older idle reports, never established sessions.
+            if(!pruneForStartup())return;
+        } else prune(true);
         milestones.clear(); eventCounts.clear(); warningCount=errorCount=0;
         firstEventAt=lastEventAt=e.time;
         start=e.time; generation=e.generation; written=0; errorBytes=0; diagnosticBytes=0; suppressed=0;
@@ -154,7 +158,7 @@ final class SessionLogWriter {
         normal=new FileOutputStream(new File(directory,"session.log"));
         errors=new FileOutputStream(new File(directory,"errors.log"));
         writeText(new File(directory,"summary.txt"),"generation="+generation+"\nstart_ms="+start+"\n"+e.text+"\n");
-        append(new Event(0,e.time,generation,"INFO CORE session started",false));
+        append(new Event(0,e.time,generation,generation==0?"INFO CORE idle evidence report opened":"INFO CORE session started",false));
         sync();
     }
     private void append(Event e) throws IOException {
@@ -193,12 +197,15 @@ final class SessionLogWriter {
         else if(s.contains("[projection-theme] offered"))key="setup_offered";
         else if(s.contains("[projection-theme] enabled"))key="setup_enabled";
         else if(s.contains("[projection-theme] display registration"))key="display_registration";
+        else if(s.contains("[projection-theme] INFO display profile"))key="info_display_profile";
+        else if(s.contains("[projection-theme] SETUP display profile"))key="setup_display_profile";
         else if(s.contains("[listener] cluster ready"))key="cluster_listener_ready";
         else if(s.contains("[listener] uiSync ready"))key="uisync_listener_ready";
         else if(s.contains("[listener] cluster first bytes="))key="cluster_first_bytes";
         else if(s.contains("[listener] cluster stream closed bytes="))key="cluster_stream_end";
         else if(s.contains("[seat-command]")&&s.contains("binder=accepted"))key="last_seat_binder_accepted";
         else if(s.contains("[seat-command]")&&(s.contains("BCM matched")||s.contains("BCM unconfirmed")||s.contains("BCM unavailable")||s.contains("already at requested state")))key="last_seat_bcm_result";
+        else if(s.contains("[seat-command]")&&s.contains("USM timeout follow-up"))key="last_seat_usm_timeout";
         else if(s.contains("[seat-feedback] notification"))key="last_seat_notification";
         else if(s.contains("[radio-source]"))key="last_radio_source";
         else if(s.contains("activation timed out"))key="last_activation_timeout";
@@ -212,7 +219,7 @@ final class SessionLogWriter {
     }
     private void complete(long end,String reason) throws IOException {
         File folder=directory;
-        append(new Event(0,end,generation,"INFO CORE session finalized: "+reason,false));
+        append(new Event(0,end,generation,(generation==0?"INFO CORE idle evidence report finalized: ":"INFO CORE session finalized: ")+reason,false));
         sync();
         normal.close(); normal=null; errors.close(); errors=null;
         closeDiagnostics();
@@ -287,6 +294,43 @@ final class SessionLogWriter {
             if(target.exists() || !f.renameTo(target)) throw new IOException("recovery rename failed");
         }
     }
+    private static boolean startupReport(File file) { return file.getName().contains("_session-0_"); }
+    private static final Comparator<File> RETENTION_ORDER=new Comparator<File>(){
+        public int compare(File a,File b){
+            boolean ae=new File(a,".exported").isFile(),be=new File(b,".exported").isFile();
+            if(ae!=be)return ae?-1:1;
+            boolean as=startupReport(a),bs=startupReport(b);
+            if(as!=bs)return as?-1:1;
+            return a.getName().compareTo(b.getName());
+        }
+    };
+    /** Reserve space for an idle report without deleting established-session evidence. */
+    private boolean pruneForStartup() throws IOException {
+        synchronized(spoolLock) {
+            File[] files=root.listFiles();
+            if(files==null)return false;
+            List<File> startup=new ArrayList<File>();
+            int count=0;
+            long total=0, establishedBytes=0;
+            int establishedCount=0;
+            for(File file:files)if(file.isDirectory()&&SessionUsbExport.sessionName(file.getName())){
+                count++;
+                long bytes=size(file);total+=bytes;
+                if(startupReport(file))startup.add(file);
+                else {establishedCount++;establishedBytes+=bytes;}
+            }
+            // No report can fit without deleting established evidence.
+            if(establishedCount>=MAX_SESSIONS||establishedBytes>MAX_TOTAL-MAX_SESSION)return false;
+            Collections.sort(startup,RETENTION_ORDER);
+            while(startup.size()>=MAX_STARTUP_REPORTS||count>=MAX_SESSIONS||total>MAX_TOTAL-MAX_SESSION){
+                File victim=null;
+                for(File candidate:startup)if(!candidate.equals(exporting)){victim=candidate;break;}
+                if(victim==null)return false;
+                long bytes=size(victim);delete(victim);startup.remove(victim);total-=bytes;count--;
+            }
+            return true;
+        }
+    }
     private void prune(boolean reserve) throws IOException {
         synchronized(spoolLock) {
         File[] files=root.listFiles();
@@ -294,7 +338,7 @@ final class SessionLogWriter {
         List<File> sessions=new ArrayList<File>();
         long size=0;
         for(File f:files) if(f.isDirectory() && SessionUsbExport.sessionName(f.getName())) { sessions.add(f); size+=size(f); }
-        Collections.sort(sessions,new Comparator<File>(){public int compare(File a,File b){boolean ae=new File(a,".exported").isFile(), be=new File(b,".exported").isFile(); if(ae!=be)return ae?-1:1; return a.getName().compareTo(b.getName());}});
+        Collections.sort(sessions,RETENTION_ORDER);
         // Reserve one full session while a writer may be active.
         while(sessions.size()>(reserve?MAX_SESSIONS-1:MAX_SESSIONS) || size>MAX_TOTAL-(reserve?MAX_SESSION:0)) {
             File f=null;
