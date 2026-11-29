@@ -27,8 +27,14 @@ final class ThemeContribution {
         } catch (Throwable t) { mod.error("[theme] capability probe failed", t); return false; }
     }
 
+    private static boolean eligible(ModContext mod) {
+        return mod.enabled() && mod.settingBoolean("ultra_theme", true)
+                && mod.settingBoolean("ultra_sidebars", true);
+    }
+
     synchronized boolean register(ModContext mod) {
         try {
+            if (!eligible(mod)) { unregister(mod); return false; }
             return registerResolved(mod, mod.use(PROVIDER, SERVICE));
         } catch (RuntimeException e) {
             mod.error("Ultra theme provider lookup failed", e);
@@ -41,6 +47,7 @@ final class ThemeContribution {
 
     private synchronized boolean registerResolved(ModContext mod, Object service) {
         try {
+            if (!eligible(mod)) { unregister(mod); return false; }
             if (service == null) { mod.log("[theme] shared identity service unavailable"); return false; }
             if (ownership.confirmed(service)) return true;
             if (ownership.owner() != null && !unregister(mod)) return false;
@@ -55,12 +62,25 @@ final class ThemeContribution {
             Method registration = api.getMethod("registerTheme", String.class, theme, boolean.class);
             // The provider stores the contribution before invoking its change callback.
             // Retain withdrawal ownership even if that callback throws after insertion.
+            // Lookup, old-owner withdrawal and reflective setup can take time.
+            if (!eligible(mod)) { unregister(mod); return false; }
             ownership.begin(service);
             remove = unregister;
             try {
                 registration.invoke(service, mod.id, value, start);
                 mod.log("[theme] CarPlayStartSession requested=" + start + " (provider native result unverified)");
             } catch (Exception e) {
+                unregister(mod);
+                throw e;
+            } catch (LinkageError e) {
+                unregister(mod);
+                throw e;
+            }
+            // A settings change during the provider callback must not leave a
+            // newly accepted contribution active until the next observer poll.
+            try {
+                if (!eligible(mod)) { unregister(mod); return false; }
+            } catch (RuntimeException e) {
                 unregister(mod);
                 throw e;
             } catch (LinkageError e) {
@@ -89,8 +109,7 @@ final class ThemeContribution {
                 long lastSnapshot = android.os.SystemClock.elapsedRealtime();
                 try {
                     while (!Thread.currentThread().isInterrupted()) {
-                        if (!mod.enabled() || !mod.settingBoolean("ultra_theme", true)
-                                || !mod.settingBoolean("ultra_sidebars", true)) {
+                        if (!eligible(mod)) {
                             synchronized (ThemeContribution.this) {
                                 if (observer != Thread.currentThread()) return;
                                 boolean withdrawn = unregister(mod);
@@ -121,7 +140,8 @@ final class ThemeContribution {
                             if (observer != Thread.currentThread()) return;
                             // A missing lookup is not an explicit withdrawal. Removing a live
                             // contribution invalidates WCP's native generation.
-                            if (ownership.needsRegistration(service)) registerResolved(mod, service);
+                            if (!eligible(mod)) unregister(mod);
+                            else if (ownership.needsRegistration(service)) registerResolved(mod, service);
                         }
                         boolean owned;
                         synchronized (ThemeContribution.this) {
@@ -147,8 +167,7 @@ final class ThemeContribution {
                             if (observer != Thread.currentThread()) return;
                             // Do not publish a sample after eligibility or ownership was lost
                             // during the reflective calls. Never treat builder evidence as acceptance.
-                            if (!mod.enabled() || !mod.settingBoolean("ultra_theme", true)
-                                    || !mod.settingBoolean("ultra_sidebars", true)) {
+                            if (!eligible(mod)) {
                                 next = unregister(mod) ? "contribution_withdrawn" : "withdrawal_pending";
                                 service = null;
                             } else if (owned && service != null && !ownership.confirmed(service)) {
