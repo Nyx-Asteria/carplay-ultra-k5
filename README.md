@@ -6,7 +6,7 @@
 
 An integrated CarPlay Ultra-style experience for the Kia K5 Gen5W_M, powered by HMG-API.
 
-[![Development](https://img.shields.io/badge/development-RC11_development-f59e0b?style=flat-square)](#development)
+[![Development](https://img.shields.io/badge/development-RC12_candidate-f59e0b?style=flat-square)](#development)
 [![HMG-API](https://img.shields.io/badge/HMG--API-1.1.0--rc.10%2B-2563eb?style=flat-square)](https://github.com/Open-HMG/HMG-API)
 [![Platform](https://img.shields.io/badge/platform-K5_Gen5W__M-64748b?style=flat-square)](#compatibility)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-22c55e?style=flat-square)](LICENSE)
@@ -19,7 +19,7 @@ An integrated CarPlay Ultra-style experience for the Kia K5 Gen5W_M, powered by 
 
 An independent K5 port of [SafariForest's CarPlay Ultra-Lite](https://github.com/SafariForest/carplay-ultra-lite-gen5w). Native vehicle controls, Ultra-style appearance and parked video are integrated into CarPlay without adding EV routing or changing the physical instrument cluster.
 
-> **RC11 is in development; RC10 is the current vehicle-testing baseline.** See the [RC11 development plan](docs/rc11-plan.md), [RC11 testing guide](docs/rc11-testing.md), [RC10 testing guide](docs/rc10-testing.md), [changelog](CHANGELOG.md) and [Releases](https://github.com/Nyx-Asteria/carplay-ultra-lite-gen5w/releases). Retain a known-working rollback package.
+> **RC12 is in candidate preparation; RC11 is the rollback baseline.** See the [RC12 testing guide](docs/rc12-testing.md) and [candidate build guide](docs/rc12-build.md). See the [RC11 development plan](docs/rc11-plan.md), [RC11 testing guide](docs/rc11-testing.md), [RC10 testing guide](docs/rc10-testing.md), [changelog](CHANGELOG.md) and [Releases](https://github.com/Nyx-Asteria/carplay-ultra-lite-gen5w/releases). Retain a known-working rollback package.
 
 ## Features
 

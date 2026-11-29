@@ -32,7 +32,7 @@ bash "$root/source/tests/run-theme-lifecycle.sh" "$api"
 python3 - "$root/source/mod/mod.json" "$wcp/wireless-carplay-aa/mod.json" "$wcp/wireless-carplay-aa/settings.json" "$version" <<'PY'
 import json,sys
 c,w,s=(json.load(open(p)) for p in sys.argv[1:4])
-assert c['id']=='carplay-ultra-lite-k5' and c['version']=='1.0.0-rc.11'
+assert c['id']=='carplay-ultra-lite-k5' and c['version'] in ('1.0.0-rc.11','1.0.0-rc.12')
 assert w['version']==sys.argv[4]
 assert w['id']=='wireless-carplay-aa' and w['id'] in c['requires']
 assert 'egmp-carplay-ev-routing' in c['conflicts']
