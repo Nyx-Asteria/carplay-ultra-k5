@@ -19,6 +19,14 @@ public final class DiagnosticEventTest{
             "VS car set title to private track","[radio-sxm] decoded catalog count=1 device=secret"})
             check(DiagnosticEvent.from(s)==null,"reject "+s);
         check("CAR read failed (details withheld)".equals(DiagnosticEvent.from("CAR read failed: private detail").message),"strip exception");
+        check(DiagnosticEvent.from("[ui-sync] closed packages=10 replies=3 malformed=1 rx_bytes=999")!=null,"UI sync summary");
+        check(DiagnosticEvent.from("[ui-sync] connection opened peer=private")==null,"no peer address");
+        check(DiagnosticEvent.owned("[cluster-sink] state=open rx_bytes=99 elapsed_ms=5000")!=null,"cluster traffic");
+        check(DiagnosticEvent.owned("[projection-audio] mode=4 stream=41 foreground=other")!=null,"owned audio sample");
+        check(DiagnosticEvent.owned("[projection-lifecycle] decode_failure raw=-1")!=null,"owned failure");
+        check(DiagnosticEvent.owned("[vsp-traffic] lane=0 state=closed rx_bytes=0 tx_bytes=1 rx_messages=0 tx_messages=1 rx_age_ms=-1 tx_age_ms=20")!=null,"owned traffic");
+        check(DiagnosticEvent.owned("[cluster-sink] state=open rx_bytes=99 elapsed_ms=5000 address=private")==null,"owned payload refused");
+        check(DiagnosticEvent.owned("[projection-audio] mode=4 stream=41 foreground=com.private")==null,"owned activity name refused");
         System.out.println("DiagnosticEventTest passed");
     }
 }

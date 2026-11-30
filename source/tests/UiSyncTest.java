@@ -320,14 +320,15 @@ public class UiSyncTest {
         check("the reset's answer comes back as an async cmnd on the stream",
                 kinds.size() == 2 && kinds.get(1)[0] == VsChannel.ASYNC && kinds.get(1)[1] == VsChannel.COMMAND
                         && answer != null && Long.valueOf(0).equals(n(answer, "type")) && "89858A51".equals(answer.get("id")));
-        boolean phoneLogged = false, carLogged = false;
+        boolean summary=false, privateData=false;
         synchronized (logs) {
             for (String l : logs) {
-                phoneLogged |= l.startsWith("SYNC phone: ");
-                carLogged |= l.startsWith("SYNC car: ");
+                summary |= l.matches("\\[ui-sync\\] closed packages=1 replies=1 malformed=0 rx_bytes=[1-9][0-9]*");
+                privateData |= l.startsWith("SYNC phone: ") || l.startsWith("SYNC car: ")
+                        || l.contains("89858A51") || l.contains("127.0.0.1");
             }
         }
-        check("the channel logs both sides: " + logs, phoneLogged && carLogged);
+        check("the channel reports numeric summary without raw data", summary && !privateData);
     }
 
     public static void main(String[] args) throws Exception {

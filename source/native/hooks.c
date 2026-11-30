@@ -481,8 +481,17 @@ static int read_number(const char *path);
 /* the LIVI input devices experiment (files/cpc-hid): 1 adds LIVI's knob, media and telephony devices on
  * Center_Display and a knob on Cluster_Display to /info's hidDevices, and makes knobs the main display's
  * primary input (LIVI info.rs); only with the theme display ids */
+/* Archived experiment paths are available only to legacy host fixtures.
+ * A production rebuild never enables them from a stale private flag. */
+static int archived_experiments(void) {
+#ifdef CPC_HOST_TEST
+    return read_number(DIR "cpc-runtime") < 0;
+#else
+    return 0;
+#endif
+}
 static int livi_hid_mode(void) {
-    return read_number(DIR "cpc-hid") == 1;
+    return archived_experiments() && read_number(DIR "cpc-hid") == 1;
 }
 
 static void add_livi_hid(CF info) {
@@ -805,7 +814,7 @@ static int ultra_mode(void) {
 
 /* the iAPChannel experiment (files/cpc-iap): 1 accepts iAP over the CarPlay session */
 static int iap_mode(void) {
-    return read_number(DIR "cpc-iap") == 1;
+    return archived_experiments() && read_number(DIR "cpc-iap") == 1;
 }
 
 /* the uiSync experiment (files/cpc-uisync): 1 negotiates the theme's layout/palette channel (LIVI ui_sync.rs) */
@@ -815,6 +824,7 @@ static int ui_sync_mode(void) {
 
 /* the extra features experiment (files/cpc-xenable): bit 1 videoPlayback, bit 2 hevc, when the phone offers them */
 static int extra_features(void) {
+    if(!archived_experiments())return 0;
     int x = read_number(DIR "cpc-xenable");
     return x >= 1 && x <= 3 ? x : 0;
 }

@@ -112,7 +112,7 @@ final class VolumePanel {
             mod.log("[volume-panel] exact K5 legacy/new presentation hooks installed");
         } catch (Throwable t) {
             readyUntil = 0;
-            mod.log("[volume-panel] presentation setup failed: " + t);
+            mod.log("[volume-panel] presentation setup failed: " + t.getClass().getSimpleName());
         }
     }
 

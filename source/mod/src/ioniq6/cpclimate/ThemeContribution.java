@@ -41,7 +41,7 @@ final class ThemeContribution {
             Object service = mod.use(PROVIDER, SERVICE);
             if (service == null) { mod.log("[theme] provider not published"); return false; }
             return compatibleApi(service) != null;
-        } catch (Throwable t) { mod.error("[theme] capability probe failed", t); return false; }
+        } catch (Throwable t) { mod.log("[theme] capability probe failed: "+t.getClass().getSimpleName()); return false; }
     }
 
     synchronized boolean register(ModContext mod) {
@@ -56,10 +56,10 @@ final class ThemeContribution {
             mod.log("Ultra theme contribution accepted by registry (native activation unverified)");
             return true;
         } catch (Exception e) {
-            mod.error("Ultra theme contribution unavailable", e);
+            mod.log("Ultra theme contribution unavailable: "+e.getClass().getSimpleName());
             return false;
         } catch (LinkageError e) {
-            mod.error("Ultra theme API linkage unavailable", e);
+            mod.log("Ultra theme API linkage unavailable: "+e.getClass().getSimpleName());
             return false;
         }
     }
@@ -73,7 +73,7 @@ final class ThemeContribution {
             mod.log("[theme] contribution withdrawn");
             return true;
         } catch (Exception e) {
-            mod.error("Ultra theme withdrawal failed", e);
+            mod.log("Ultra theme withdrawal failed: "+e.getClass().getSimpleName());
             return false;
         }
     }
