@@ -869,6 +869,28 @@ final class VehicleState {
      * state, so LIVI's rules don't run: each value is simply set, as LIVI's car_sets does.
      */
     synchronized List<Out> fromCar(Map<Long, Object> reported) {
+        return fromCar(reported,null,null);
+    }
+
+    static final class AudioFeedback {
+        final List<Out> answers;
+        final Set<Long> observed;
+        AudioFeedback(List<Out> answers,Set<Long> observed) {
+            this.answers=answers;
+            this.observed=observed;
+        }
+    }
+
+    /** Initial/recovered audio feedback is sent once, even if the value
+     * matches a cached/default value. Unsubscribed or held stale samples
+     * cannot establish readiness. Not a heartbeat or phone render acknowledgment. */
+    synchronized AudioFeedback audioFeedback(Map<Long,Object> reported,Set<Long> previous) {
+        Set<Long> accepted=new HashSet<Long>();
+        List<Out> answers=fromCar(reported,previous,accepted);
+        return new AudioFeedback(answers,accepted);
+    }
+
+    private List<Out> fromCar(Map<Long,Object> reported,Set<Long> previous,Set<Long> accepted) {
         Map<Object, Object> changed = new LinkedHashMap<Object, Object>();
         Map<Object, Object> blanked = new LinkedHashMap<Object, Object>();
         long now = System.currentTimeMillis();
@@ -885,6 +907,10 @@ final class VehicleState {
                 continue;
             }
             carSets(e.getKey(), e.getValue(), changed);
+            if (accepted != null && followed.contains(e.getKey())) {
+                accepted.add(e.getKey());
+                if (!previous.contains(e.getKey())) changed.put(e.getKey(),e.getValue());
+            }
         }
         List<Out> answers = new ArrayList<Out>();
         if (!blanked.isEmpty()) {

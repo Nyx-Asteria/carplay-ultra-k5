@@ -212,6 +212,7 @@ final class CarAudio extends Thread {
                 synchronized (state) { vs = state[0]; }
                 if (!active() || vs == null || !(lanes[0].isOpen() || lanes[1].isOpen())) { shown = null; observedGeneration = -1; observedAt = -1; synchronized (this) { observed.clear(); } sends.clear(); VolumePanel.publishReady(panelContext, false); continue; }
                 long generation = CpClimate.sessionGeneration;
+                long sampleStart = android.os.SystemClock.elapsedRealtime();
                 Map<Long, Object> fresh = new LinkedHashMap<Long, Object>();
                 StringBuilder seen = new StringBuilder();
                 int main = 14; // K5: do not redirect media writes to an unrelated native stream.
@@ -227,19 +228,31 @@ final class CarAudio extends Thread {
                     last = seen.toString();
                     out.log("[audio] " + last);
                 }
-                if (!active() || generation != CpClimate.sessionGeneration || vs != state[0]) continue;
-                if (!VsChannel.epochCurrent(vs.connectionEpoch) || !lanes[1].deliverOwned(vs,vs.fromCar(fresh))
-                        || !active() || generation != CpClimate.sessionGeneration) {
+                if (!active() || generation != CpClimate.sessionGeneration || !SessionCommandQueue.current(vs,state)) continue;
+                java.util.Set<Long> previous = new java.util.HashSet<Long>();
+                synchronized(this) {
+                    if (shown == vs && observedGeneration == generation
+                            && VolumePanelPolicy.fresh(sampleStart,observedAt)) previous.addAll(observed);
+                }
+                VehicleState.AudioFeedback feedback=vs.audioFeedback(fresh,previous);
+                if (!VolumePanelPolicy.fresh(android.os.SystemClock.elapsedRealtime(),sampleStart)
+                        || !VsChannel.epochCurrent(vs.connectionEpoch)
+                        || !lanes[1].deliverOwned(vs,feedback.answers)
+                        || !active() || generation != CpClimate.sessionGeneration
+                        || !VolumePanelPolicy.fresh(android.os.SystemClock.elapsedRealtime(),sampleStart)) {
                     shown = null; observedGeneration = -1; observedAt = -1;
                     synchronized (this) { observed.clear(); }
                     sends.clear();
                     VolumePanel.publishReady(panelContext,false);
                     continue;
                 }
-                synchronized (this) { observed.clear(); observed.addAll(fresh.keySet()); }
-                observedGeneration = generation;
-                observedAt = android.os.SystemClock.elapsedRealtime();
-                shown = vs;
+                synchronized (this) {
+                    observed.clear();
+                    observed.addAll(feedback.observed);
+                    observedGeneration = generation;
+                    observedAt = sampleStart;
+                    shown = vs;
+                }
                 VolumePanel.publishReady(panelContext, panelReady() && mod.settingBoolean("suppress_stock_volume", true));
                 failures = 0;
             } catch (InterruptedException e) {
