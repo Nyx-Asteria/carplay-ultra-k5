@@ -129,7 +129,8 @@ final class K5Vehicle extends Thread implements VehiclePage.Listener {
                     if (enabled() && radio.available()) changed.putAll(radio.refreshFm());
                     VehicleState current;
                     synchronized (state) { current = state[0]; }
-                    if (current != null && !changed.isEmpty()) lanes[1].deliver(current.fromCar(changed));
+                    if (current != null && VsChannel.epochCurrent(current.connectionEpoch) && !changed.isEmpty())
+                        lanes[1].deliverOwned(current,current.fromCar(changed));
                 }
                 if (!CpClimate.sessionActive) adjustments.clear();
                 Thread.sleep(comfort.present() ? 1000 : 5000);

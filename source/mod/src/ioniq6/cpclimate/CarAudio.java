@@ -141,7 +141,7 @@ final class CarAudio extends Thread {
         return mine;
     }
 
-    boolean panelReady() { return active() && shown != null && shown == state[0] && observedGeneration == CpClimate.sessionGeneration && hasObserved(VehicleState.VOLUME); }
+    boolean panelReady() { VehicleState owner = shown; return active() && owner != null && owner == state[0] && VsChannel.epochCurrent(owner.connectionEpoch) && observedGeneration == CpClimate.sessionGeneration && hasObserved(VehicleState.VOLUME); }
 
     private synchronized boolean hasObserved(long iid) { return observed.contains(iid); }
 
@@ -197,7 +197,8 @@ final class CarAudio extends Thread {
                     if (!woken) wake.wait(PERIOD_MS);
                     woken = false;
                 }
-                VehicleState vs = state[0];
+                VehicleState vs;
+                synchronized (state) { vs = state[0]; }
                 if (!active() || vs == null || !(lanes[0].isOpen() || lanes[1].isOpen())) { shown = null; observedGeneration = -1; synchronized (this) { observed.clear(); } sends.clear(); VolumePanel.publishReady(panelContext, false); continue; }
                 long generation = CpClimate.sessionGeneration;
                 Map<Long, Object> fresh = new LinkedHashMap<Long, Object>();
@@ -216,7 +217,14 @@ final class CarAudio extends Thread {
                     out.log("[audio] " + last);
                 }
                 if (!active() || generation != CpClimate.sessionGeneration || vs != state[0]) continue;
-                lanes[1].deliver(vs.fromCar(fresh));
+                if (!VsChannel.epochCurrent(vs.connectionEpoch) || !lanes[1].deliverOwned(vs,vs.fromCar(fresh))
+                        || !active() || generation != CpClimate.sessionGeneration) {
+                    shown = null; observedGeneration = -1;
+                    synchronized (this) { observed.clear(); }
+                    sends.clear();
+                    VolumePanel.publishReady(panelContext,false);
+                    continue;
+                }
                 synchronized (this) { observed.clear(); observed.addAll(fresh.keySet()); }
                 observedGeneration = generation;
                 shown = vs;
@@ -225,6 +233,10 @@ final class CarAudio extends Thread {
             } catch (InterruptedException e) {
                 return;
             } catch (Throwable t) {
+                shown = null; observedGeneration = -1;
+                synchronized (this) { observed.clear(); }
+                sends.clear();
+                VolumePanel.publishReady(panelContext,false);
                 if (failures++ < 5) out.log("[audio] read failed: " + t);
             }
         }
