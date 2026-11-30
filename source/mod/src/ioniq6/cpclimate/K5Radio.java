@@ -25,6 +25,7 @@ final class K5Radio {
                     && context.getPackageManager().resolveActivity(candidate,0)!=null) found=candidate;
         } catch (Exception e) { log.log("[radio] discovery failed: "+e.getClass().getSimpleName()); }
         launch=found;
+        listenMetadata();
         log.log("[radio] stock radio launch available="+(launch!=null)+"; FM tuner subject to runtime service and firmware checks");
     }
     private volatile String probeStatus = "Ready";
@@ -34,6 +35,22 @@ final class K5Radio {
     private void activationLog(String event){if(event!=null)log.log("[radio-source] "+event);}
     private Object fmTuner, fmAudio;
     private final FmCatalog catalog=new FmCatalog();
+    private final FmMetadata metadata=new FmMetadata();
+
+    private void listenMetadata(){
+        try{
+            context.registerReceiver(new android.content.BroadcastReceiver(){
+                @Override public void onReceive(Context ctx,Intent i){
+                    if(!fmSelected())return;
+                    long g=CpClimate.sessionGeneration,f=i.getLongExtra("frequency",-1);
+                    long request=tuneRequest.get(),station=stationRequest.get();
+                    long at=i.getLongExtra("received",-1),now=android.os.SystemClock.elapsedRealtime();
+                    metadata.text(g,f,request,station,i.getIntExtra("field",-1),i.getStringExtra("text"),at,now);
+                    metadata.artwork(g,f,request,station,i.getStringExtra("file"),i.getByteArrayExtra("artwork"),at,now);
+                }
+            },new android.content.IntentFilter(RadioMetadata.ACTION),RadioMetadata.PERMISSION,main);
+        }catch(Throwable t){log.log("[radio-meta] receiver withheld: "+t.getClass().getSimpleName());}
+    }
     private String lastCatalogStatus="";
     private void catalogStatus(String status){
         if(!status.equals(lastCatalogStatus)){lastCatalogStatus=status;log.log("[radio-catalog] "+status);}
@@ -80,6 +97,9 @@ final class K5Radio {
         values.put(4118L,java.util.Collections.emptyList());
         values.put(4354L, "");
         values.put(4355L, "");
+        values.put(4356L,"");
+        values.put(4357L,"");
+        values.put(4358L,new byte[0]);
         values.put(4359L, 0L);
         values.put(4117L, ClimateMap.BLANK);
         final long generation=CpClimate.sessionGeneration;
@@ -98,10 +118,13 @@ final class K5Radio {
             fmActive = khz > 0 && mode == 2 && stream == 38;
             fmGeneration=generation;
             activationLog(activationTrace.sample(generation,tuneRequest.get(),mode,stream,android.os.SystemClock.elapsedRealtime()));
+            long request=tuneRequest.get(),station=stationRequest.get();
+            metadata.station(generation,fmActive?khz:-1,request,station,android.os.SystemClock.elapsedRealtime());
             if (fmActive) {
                 values.put(4117L, khz);
                 values.put(4354L, "FM");
                 values.put(4355L, String.format(java.util.Locale.US, "%.1f MHz", khz / 1000.0));
+                metadata.publish(values,generation,khz,request,station);
                 values.put(4359L, 1L);
             }
             // Advertise an available FM source even before it is selected.
@@ -109,7 +132,7 @@ final class K5Radio {
             values.put(4115L, !(fmTuner != null && fmAudio != null && khz > 0));
             values.put(4116L, fmActive ? Long.toString(khz) : "");
             if(discovery){
-                if(fmActive)catalog.observe(khz,null);
+                if(fmActive)catalog.observe(khz,metadata.name());
                 if(fmTuner!=null&&catalog.shouldPoll(android.os.SystemClock.elapsedRealtime())){
                     try{
                         java.util.Set<Long> result=readFmCache(fmTuner);
@@ -120,6 +143,7 @@ final class K5Radio {
             }
         } catch (Throwable t) {
             fmActive = false; fmGeneration=-1; fmTuner = null; fmAudio = null;
+            metadata.station(-1,-1,-1,-1,android.os.SystemClock.elapsedRealtime());
             activationLog(activationTrace.sample(generation,tuneRequest.get(),-1,-1,android.os.SystemClock.elapsedRealtime()));
         }
         return values;

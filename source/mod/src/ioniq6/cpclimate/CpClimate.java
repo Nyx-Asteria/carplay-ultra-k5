@@ -51,7 +51,8 @@ public final class CpClimate extends ModEntry {
                 m.settingBoolean("ultra_theme", true), m.settingBoolean("ultra_sidebars", true))
                 && theme.available(m);
         m.log("[theme] boot preflight=" + themePreflight);
-        if (targetVerified && VolumePanel.requested(m)) VolumePanel.zygote(m);
+        // One mapped loader observer; radio metadata must work even with volume disabled.
+        if (targetVerified && (VolumePanel.requested(m) || m.settingBoolean("k5_integration",true))) VolumePanel.zygote(m);
     }
 
     private static String property(String key) {
