@@ -27,7 +27,12 @@ final class K5Vehicle extends Thread implements VehiclePage.Listener {
     final ComfortThresholds comfort;
     final K5Radio radio;
     final BoseCenterpoint bose;
-    final java.util.concurrent.ArrayBlockingQueue<String> adjustments = new java.util.concurrent.ArrayBlockingQueue<String>(16);
+    static final class Adjustment {
+        final VsChannel.Epoch owner;
+        final String id;
+        Adjustment(VsChannel.Epoch owner,String id){this.owner=owner;this.id=id;}
+    }
+    final java.util.concurrent.ArrayBlockingQueue<Adjustment> adjustments = new java.util.concurrent.ArrayBlockingQueue<Adjustment>(16);
 
     K5Vehicle(Context context, ModContext mod, VehicleState[] state, VsChannel[] lanes, VsChannel.Log log) {
         super("k5-vehicle");
@@ -64,23 +69,24 @@ final class K5Vehicle extends Thread implements VehiclePage.Listener {
             shortcuts.put(id, i); page.button("Head unit", id, label, symbol);
         } else log.log("[vehicle] shortcut unavailable " + id);
     }
-    public void pressed(final String id) {
-        if (id.startsWith("radio.")) { radio.pressed(id); return; }
+    public void pressed(final VsChannel.Epoch requested,final String id) {
+        if (!VsChannel.epochCurrent(requested)||!enabled()) return;
+        if (id.startsWith("radio.")) { radio.pressed(id,requested.generation); return; }
         if (id.startsWith("comfort.")) {
-            if (comfort.enabled() && CpClimate.sessionActive && !adjustments.offer(id + ":" + CpClimate.sessionGeneration))
+            for(Adjustment old:adjustments)if(!VsChannel.epochCurrent(old.owner))adjustments.remove(old);
+            if (comfort.enabled() && VsChannel.epochCurrent(requested) && !adjustments.offer(new Adjustment(requested,id)))
                 log.log("[comfort] adjustment queue full");
             return;
         }
         final Intent i = shortcuts.get(id);
         if (i == null) return;
-        final VsChannel.Epoch requested=VsChannel.currentEpoch();
         main.post(new Runnable() { public void run() {
             if (!enabled() || !CpClimate.sessionActive || !VsChannel.epochCurrent(requested)) { log.log("[vehicle] shortcut rejected: inactive session"); return; }
             try { context.startActivity(new Intent(i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); log.log("[vehicle] opened " + id); }
             catch (Exception e) { log.log("[vehicle] launch failed " + id + ": " + e.getClass().getSimpleName()); }
         }});
     }
-    public void switched(String id, boolean value) { }
+    public void switched(VsChannel.Epoch owner,String id, boolean value) { }
     boolean enabled() { return mod.enabled() && mod.settingBoolean("k5_integration", true); }
     void lookup() {
         try {
@@ -96,11 +102,12 @@ final class K5Vehicle extends Thread implements VehiclePage.Listener {
         Parcel data = Parcel.obtain(), reply = Parcel.obtain();
         try {
             IBinder b = CarClimate.service(service);
-            if (b == null) return Double.NaN;
+            if (b == null || !iface.equals(b.getInterfaceDescriptor())) return Double.NaN;
             data.writeInterfaceToken(iface);
             if (arg) data.writeByte((byte)0);
             if (!b.transact(code, data, reply, 0)) return Double.NaN;
             reply.readException();
+            if(reply.dataAvail()<4)return Double.NaN;
             return floating ? reply.readFloat() : reply.readInt();
         } catch (Throwable t) { return Double.NaN; }
         finally { data.recycle(); reply.recycle(); }
@@ -129,18 +136,19 @@ final class K5Vehicle extends Thread implements VehiclePage.Listener {
                     if (!status.equals(last)) { log.log("[vehicle] readings " + status); last = status; }
                     }
                     if (comfort.present() && comfort.enabled()) {
-                        String command = adjustments.poll();
-                        if (command != null) {
-                            int split = command.lastIndexOf(':');
-                            if (Long.parseLong(command.substring(split + 1)) == CpClimate.sessionGeneration)
-                                comfort.adjust(command.substring(0, split));
+                        Adjustment command = adjustments.poll();
+                        // Read the provider's current units before a +/- command.
+                        comfort.refresh(fresh,current.connectionEpoch);
+                        if (command != null && command.owner==current.connectionEpoch
+                                && SessionCommandQueue.current(current,state)) {
+                            comfort.adjust(command.id,command.owner);
+                            comfort.refresh(fresh,current.connectionEpoch);
                         }
-                        comfort.refresh(fresh);
                     }
                     if (radio.available()) fresh.put("radio.status", radio.diagnosticStatus());
                     if(enabled()&&bose.supported())fresh.put("bose.centerpoint",bose.refresh(current.connectionEpoch));
                     if(!SessionCommandQueue.current(current,state))continue;
-                    Map<Long,Object> changed = page.update(fresh);
+                    Map<Long,Object> changed = page.update(current.connectionEpoch,fresh);
                     if (enabled() && radio.available()) changed.putAll(radio.refreshFm());
                     if (SessionCommandQueue.current(current,state) && !changed.isEmpty())
                         lanes[1].deliverOwned(current,current.fromCar(changed));

@@ -249,7 +249,7 @@ public final class CpClimate extends ModEntry {
                                 try { khz = Long.valueOf((String)params.get("identifier")); }
                                 catch (NumberFormatException ignored) {}
                             }
-                            if (khz == null || !("FM".equals(source) ? radio.selectAndTuneFm(khz) : radio.tuneFm(khz)))
+                            if (khz == null || !("FM".equals(source) ? radio.selectAndTuneFm(khz,generation) : radio.tuneFm(khz,generation)))
                                 log.log("[radio] tune refused: invalid frequency or inactive FM");
                             return;
                         }
@@ -257,11 +257,11 @@ public final class CpClimate extends ModEntry {
                             if (radio == null || !(value instanceof java.util.Map)) return;
                             Object source = ((java.util.Map<?,?>) value).get("identifier");
                             if ("FM".equals(source)) {
-                                if (!radio.selectFm()) log.log("[radio] FM selection refused");
+                                if (!radio.selectFm(generation)) log.log("[radio] FM selection refused");
                             } else if ("SXM".equals(source)) {
                                 if(!radio.selectSxm(generation))log.log("[radio-sxm] source selection refused");
                             } else {
-                                radio.cancelPendingTune();
+                                radio.cancelPendingTune(generation);
                                 log.log("[radio] unsupported source selection");
                             }
                             return;
@@ -269,8 +269,8 @@ public final class CpClimate extends ModEntry {
                         // Native satellite audio must never forward keys to phone media.
                         if (radio != null && radio.sxmSelected()) return;
                         if (radio != null && radio.fmSelected()) {
-                            if ("nextItem".equals(name)) { radio.seekFm(true); return; }
-                            if ("previousItem".equals(name)) { radio.seekFm(false); return; }
+                            if ("nextItem".equals(name)) { radio.seekFm(true,generation); return; }
+                            if ("previousItem".equals(name)) { radio.seekFm(false,generation); return; }
                             // FM playback controls must not accidentally control the phone.
                             return;
                         }

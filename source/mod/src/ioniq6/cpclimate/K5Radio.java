@@ -260,12 +260,12 @@ final class K5Radio {
         return FmCatalog.valid(khz);
     }
 
-    synchronized void cancelPendingTune() {
+    synchronized void cancelPendingTune(long generation) {
+        if(!probeActive(generation))return;
         tuneRequest.incrementAndGet(); stationRequest.incrementAndGet(); sourceRequest.clear();
     }
 
-    synchronized boolean seekFm(final boolean up) {
-        final long generation=CpClimate.sessionGeneration;
+    synchronized boolean seekFm(final boolean up,final long generation) {
         if(!probeActive(generation)||!fmSelected())return false;
         final long request=tuneRequest.incrementAndGet(),station=stationRequest.incrementAndGet();
         sourceRequest.clear();
@@ -284,8 +284,7 @@ final class K5Radio {
         }});
     }
 
-    synchronized boolean tuneFm(final long khz) {
-        final long generation=CpClimate.sessionGeneration;
+    synchronized boolean tuneFm(final long khz,final long generation) {
         if(!validFm(khz)||!probeActive(generation)||!fmSelected())return false;
         final long request=tuneRequest.incrementAndGet(),station=stationRequest.incrementAndGet();
         sourceRequest.clear();
@@ -312,8 +311,7 @@ final class K5Radio {
     /** Preserve explicit OEM mode selection; do not activate on connect.
      * Separate source/station tokens let duplicate source selections coalesce
      * while the latest requested station wins. */
-    synchronized boolean selectAndTuneFm(final long khz) {
-        final long generation=CpClimate.sessionGeneration;
+    synchronized boolean selectAndTuneFm(final long khz,final long generation) {
         if(!validFm(khz)||!probeActive(generation))return false;
         final long station=stationRequest.incrementAndGet();
         long now=android.os.SystemClock.elapsedRealtime();
@@ -334,7 +332,7 @@ final class K5Radio {
         return posted;
     }
 
-    synchronized boolean selectFm() { return selectExplicit(CpClimate.sessionGeneration,2); }
+    synchronized boolean selectFm(long generation) { return selectExplicit(generation,2); }
     synchronized boolean selectSxm(long generation) { return selectExplicit(generation,13); }
     private boolean sxmReady(long generation) {
         return probeActive(generation)&&SxmCatalogBridge.enabled(mod)&&sxmAvailable&&sxmGeneration==generation;
@@ -453,11 +451,10 @@ final class K5Radio {
     private boolean probing;
     /** Explicit, bounded diagnostic run. Poll only known read-only primitive getters.
      * No manager construction, listener registration, tuning or source changes. */
-    private synchronized void startProbe() {
-        if (probing || !enabled()) return;
+    private synchronized void startProbe(final long generation) {
+        if (probing || !probeActive(generation) || !mod.settingBoolean("diagnostic_logging",false)) return;
         probing = true;
         probeStatus = "Collecting (2 min)";
-        final long generation = CpClimate.sessionGeneration;
         Thread worker = new Thread(new Runnable() {
             public void run() {
                 try { probeTuner(generation); }
@@ -547,10 +544,10 @@ final class K5Radio {
         page.line("radio","radio.status","Diagnostics status","radio");
         page.button("radio","radio.diagnostics","Collect radio diagnostics (2 min)","radio");
     }
-    void pressed(String id) {
-        if ("radio.diagnostics".equals(id)) { if (CpClimate.sessionActive) startProbe(); return; }
-        if (!"radio.open".equals(id) || !available() || !enabled() || !CpClimate.sessionActive) return;
-        final long generation=CpClimate.sessionGeneration;
+    void pressed(String id,final long generation) {
+        if (!probeActive(generation)) return;
+        if ("radio.diagnostics".equals(id)) { startProbe(generation); return; }
+        if (!"radio.open".equals(id) || !available()) return;
         main.post(new Runnable() { public void run() {
             if (!enabled() || !CpClimate.sessionActive || generation!=CpClimate.sessionGeneration) return;
             try {

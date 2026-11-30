@@ -49,9 +49,9 @@ final class VehiclePage {
 
     /** what the phone did on the page; called with VehicleState's lock held, so it must not block */
     interface Listener {
-        void pressed(String id);
+        void pressed(VsChannel.Epoch owner,String id);
 
-        void switched(String id, boolean on);
+        void switched(VsChannel.Epoch owner,String id, boolean on);
     }
 
     static final class Item {
@@ -79,8 +79,19 @@ final class VehiclePage {
     private final Map<String, String> tileSymbols = new LinkedHashMap<String, String>();
     private final Map<String, Long> sectionIids = new LinkedHashMap<String, Long>();
     private final List<Item> items = new ArrayList<Item>();
-    /** the latest value of every line and switch, by item id: a new session starts from them */
+    /** Schema defaults are independent of live values from a prior phone session. */
+    private final Map<String, Object> defaults = new LinkedHashMap<String, Object>();
     private final Map<String, Object> current = new LinkedHashMap<String, Object>();
+    private VsChannel.Epoch currentOwner;
+    private boolean selectOwner(VsChannel.Epoch owner) {
+        if (!VsChannel.epochCurrent(owner)) return false;
+        if (currentOwner != owner) {
+            currentOwner=owner;
+            current.clear();
+            current.putAll(defaults);
+        }
+        return true;
+    }
     volatile Listener listener;
 
     /** shows section id under another name; its items keep pointing at the id */
@@ -123,6 +134,7 @@ final class VehiclePage {
     private VehiclePage add(Item item, Object value) {
         if (!sections.contains(item.section)) sections.add(item.section);
         items.add(item);
+        defaults.put(item.id,value);
         current.put(item.id, value);
         // sections first, then a tile's place for each section, then the items, in the order they were added
         long iid = BASE + 2L * STEP * sections.size();
@@ -238,7 +250,7 @@ final class VehiclePage {
         List<Object> c = new ArrayList<Object>();
         c.add(fixed(iid + 1, T_IDENTIFIER, it.id, values));
         c.add(fixed(iid + 2, T_LABEL, it.label, values));
-        Object now = current.get(it.id);
+        Object now = defaults.get(it.id);
         Map<Object, Object> value;
         if (it.kind == LINE) {
             value = characteristic(iid + 3, T_VALUE, F_STRING, true, false);
@@ -294,8 +306,9 @@ final class VehiclePage {
      * New values from the car, by item id (a line's text, a switch's state); returns them by iid for
      * VehicleState.fromCar, only the ones that changed.
      */
-    synchronized Map<Long, Object> update(Map<String, Object> fresh) {
+    synchronized Map<Long, Object> update(VsChannel.Epoch owner,Map<String, Object> fresh) {
         Map<Long, Object> changed = new LinkedHashMap<Long, Object>();
+        if (!selectOwner(owner)) return changed;
         for (Map.Entry<String, Object> e : fresh.entrySet()) {
             Item it = item(e.getKey());
             if (it == null || it.kind == BUTTON || e.getValue() == null) continue;
@@ -310,18 +323,19 @@ final class VehiclePage {
      * What the phone wrote on the page: tells the listener, and returns what the car sets in answer (a pressed
      * button goes back to Ready).
      */
-    synchronized Map<Long, Object> phoneWrote(Map<Long, Object> written) {
+    synchronized Map<Long, Object> phoneWrote(VsChannel.Epoch owner,Map<Long, Object> written) {
         Map<Long, Object> back = new LinkedHashMap<Long, Object>();
+        if (!selectOwner(owner)) return back;
         Listener l = listener;
         for (Map.Entry<Long, Object> e : written.entrySet()) {
             Item it = byValueIid(e.getKey());
-            if (it == null) continue;
+            if (it == null || !VsChannel.epochCurrent(owner)) continue;
             if (it.kind == SWITCH && e.getValue() instanceof Boolean) {
                 current.put(it.id, e.getValue());
-                if (l != null) l.switched(it.id, (Boolean) e.getValue());
+                if (l != null) l.switched(owner,it.id, (Boolean) e.getValue());
             } else if (it.kind == BUTTON) {
                 Long action = OpackCodec.asLong(e.getValue());
-                if (action != null && action == PERFORM && l != null) l.pressed(it.id);
+                if (action != null && action == PERFORM && l != null) l.pressed(owner,it.id);
                 back.put(it.valueIid(), READY);
             }
         }
