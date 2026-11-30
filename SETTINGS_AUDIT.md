@@ -18,3 +18,5 @@ Cycle 2 implemented Ultra Sidebars and UI Sync gate/default on the historical se
 Cycle 5: CarPlay Volume Panel uses legacy suppress_stock_volume key, default on, restart required. Off disables volume backend and advertised audio accessory, not merely OEM popup suppression. With vehicle disabled, candidate schema retains only mapped audio and read-only Ultra variant if required. Classic phone acceptance remains a release gate. Follow-up native strict dynamic-schema requirement implemented; CI pending.
 
 Cycle 8: FM / HD Radio Discovery default off implemented as fm_discovery. Reads OEM cached BSM and observed frequencies only, no active scan, HD subchannels pending. Independent of volume, ordinary FM tuning and seek. SiriusXM toggle remains schema-only until full integration is restored.
+
+Cycle 9: retained sxm_schema_test preference key renamed SiriusXM Integration (experimental), default off; decoded asynchronous catalog and live metadata candidate. No numeric channel mapping or tune yet. Native source ownership independent of toggle.

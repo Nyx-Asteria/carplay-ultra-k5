@@ -72,6 +72,7 @@ public final class CpClimate extends ModEntry {
     static final Set<String> copied = new HashSet<String>();
     static boolean busy;
     static volatile long sessionGeneration;
+    static volatile long sessionStartedElapsed=-1;
     static volatile boolean sessionActive;
     static CarPlayMedia media;
     public static boolean videoAllowed() { return VideoUi.enabled && sessionActive && ParkedVideo.allowed(); }
@@ -109,6 +110,10 @@ public final class CpClimate extends ModEntry {
                     m.settingBoolean("ultra_theme", true), m.settingBoolean("ultra_sidebars", true))) {
                 theme.register(m);
             } else m.log("[theme] iAP2 contribution withheld by boot preflight/settings");
+            return;
+        }
+        if (K5Radio.PACKAGE.equals(app.packageName)) {
+            if(targetVerified&&app.context!=null&&SxmCatalogBridge.enabled(m)) SxmCatalogBridge.install(m,app.context);
             return;
         }
         if (!DIPO.equals(app.packageName)) return;
@@ -256,6 +261,8 @@ public final class CpClimate extends ModEntry {
                             }
                             return;
                         }
+                        // Native satellite audio must never forward keys to phone media.
+                        if (radio != null && radio.sxmSelected()) return;
                         if (radio != null && radio.fmSelected()) {
                             if ("nextItem".equals(name)) { radio.seekFm(true); return; }
                             if ("previousItem".equals(name)) { radio.seekFm(false); return; }
@@ -301,6 +308,7 @@ public final class CpClimate extends ModEntry {
             @Override
             protected void afterHookedMethod(Param p) {
                 sessionGeneration++;
+                sessionStartedElapsed=android.os.SystemClock.elapsedRealtime();
                 sessionActive = true;
                 VsChannel.publishEpoch(sessionGeneration,true);
                 if (media != null) media.started(p.thisObject);

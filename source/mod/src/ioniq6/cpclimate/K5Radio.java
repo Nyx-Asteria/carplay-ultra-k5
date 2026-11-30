@@ -26,6 +26,7 @@ final class K5Radio {
         } catch (Exception e) { log.log("[radio] discovery failed: "+e.getClass().getSimpleName()); }
         launch=found;
         listenMetadata();
+        listenSxm();
         log.log("[radio] stock radio launch available="+(launch!=null)+"; FM tuner subject to runtime service and firmware checks");
     }
     private volatile String probeStatus = "Ready";
@@ -36,6 +37,76 @@ final class K5Radio {
     private Object fmTuner, fmAudio;
     private final FmCatalog catalog=new FmCatalog();
     private final FmMetadata metadata=new FmMetadata();
+    private final SxmCatalog sxmCatalog=new SxmCatalog();
+    private final SxmLive sxmLive=new SxmLive();
+    private static final String SXM_IFACE="com.hkmc.media.sxm65h.ISXM65HService";
+    private Object sxmTuner;
+    private volatile boolean sxmActive,sxmAvailable;
+    private volatile long sxmGeneration=-1;
+
+    private void listenSxm(){
+        if(!SxmCatalogBridge.enabled(mod))return;
+        try{
+            context.registerReceiver(new android.content.BroadcastReceiver(){
+                @Override public void onReceive(Context ctx,Intent i){
+                    if(!SxmCatalogBridge.enabled(mod)||!CpClimate.sessionActive)return;
+                    long g=CpClimate.sessionGeneration,at=i.getLongExtra("received",-1),now=android.os.SystemClock.elapsedRealtime();
+                    if(at<CpClimate.sessionStartedElapsed||at>now||now-at>2000)return;
+                    if(i.hasExtra("liveId")){
+                        if(sxmSelected())sxmLive.receive(g,i.getIntExtra("liveId",-1),i.getIntExtra("liveService",-1),
+                                i.getStringExtra("liveName"),i.getStringExtra("liveTitle"),i.getStringExtra("liveArtist"),at,now);
+                        return;
+                    }
+                    int[] ids=i.getIntArrayExtra("ids"),services=i.getIntArrayExtra("services"),
+                            subs=i.getIntArrayExtra("subs"),skips=i.getIntArrayExtra("skips");
+                    String[] names=i.getStringArrayExtra("names");
+                    if(ids==null||ids.length>SxmCatalog.MAX||services==null||subs==null||skips==null||names==null
+                            ||services.length!=ids.length||subs.length!=ids.length||skips.length!=ids.length||names.length!=ids.length)return;
+                    SxmCatalog.Row[] rows=new SxmCatalog.Row[ids.length];
+                    for(int n=0;n<ids.length;n++)rows[n]=new SxmCatalog.Row(ids[n],services[n],subs[n],skips[n],names[n]);
+                    if(probeActive(g)&&sxmCatalog.accept(g,at,now,rows))log.log("[radio-sxm] decoded catalog count="+ids.length);
+                }
+            },new android.content.IntentFilter(SxmCatalogBridge.ACTION),SxmCatalogBridge.PERMISSION,main);
+        }catch(Throwable t){log.log("[radio-sxm] receiver withheld: "+t.getClass().getSimpleName());}
+    }
+
+    boolean sxmSelected(){return sxmActive&&probeActive(sxmGeneration);}
+    private void refreshSxm(java.util.Map<Long,Object> values,long g,int mode,int stream){
+        sxmActive=mode==4&&stream==41;sxmGeneration=g;sxmAvailable=false;
+        if(!SxmCatalogBridge.enabled(mod))return;
+        values.put(4131L,true);values.put(4133L,"");values.put(4134L,java.util.Collections.emptyList());
+        sxmCatalog.prepare(g,CpClimate.sessionStartedElapsed);
+        try{
+            if(sxmTuner==null)sxmTuner=service(serviceName("SXM65H_SERVICE"),SXM_IFACE);
+            int id=readInt(sxmTuner,SXM_IFACE,"getLastTunedChannelID");
+            if(!probeActive(g))return;
+            sxmAvailable=sxmTuner!=null&&id>=0;
+            if(!sxmAvailable){sxmTuner=null;sxmLive.channel(g,-1,android.os.SystemClock.elapsedRealtime());return;}
+            values.put(4131L,false);
+            if(sxmSelected()){
+                long now=android.os.SystemClock.elapsedRealtime();
+                sxmLive.channel(g,id,now);
+                SxmCatalog.Row row=sxmCatalog.row(g,id);
+                values.put(4133L,row==null?"":SxmCatalog.identifier(id));
+                values.put(4354L,"SXM");values.put(4355L,row==null||row.name.isEmpty()?"SiriusXM":row.name);
+                values.put(4356L,"");values.put(4357L,"");values.put(4358L,new byte[0]);values.put(4359L,1L);
+                sxmLive.publish(values,g,id,row);
+                if(sxmCatalog.request(g,now)){
+                    try{
+                        java.lang.reflect.Method request=Class.forName(SXM_IFACE).getMethod("requestAllAvailableChannels");
+                        if(request.getReturnType()==void.class&&probeActive(g)&&sxmSelected()){
+                            request.invoke(sxmTuner);
+                            log.log("[radio-sxm] requested decoded OEM channel catalog");
+                        }
+                    }catch(Throwable t){log.log("[radio-sxm] catalog request unavailable: "+t.getClass().getSimpleName());}
+                }
+            }else sxmLive.channel(g,-1,android.os.SystemClock.elapsedRealtime());
+            values.put(4134L,sxmCatalog.items(g));
+        }catch(Throwable t){
+            sxmAvailable=false;sxmTuner=null;sxmLive.channel(g,-1,android.os.SystemClock.elapsedRealtime());
+            log.log("[radio-sxm] sample unavailable: "+t.getClass().getSimpleName());
+        }
+    }
 
     private void listenMetadata(){
         try{
@@ -131,6 +202,7 @@ final class K5Radio {
             // The command path still checks active source ownership before tuning.
             values.put(4115L, !(fmTuner != null && fmAudio != null && khz > 0));
             values.put(4116L, fmActive ? Long.toString(khz) : "");
+            refreshSxm(values,generation,mode,stream);
             if(discovery){
                 if(fmActive)catalog.observe(khz,metadata.name());
                 if(fmTuner!=null&&catalog.shouldPoll(android.os.SystemClock.elapsedRealtime())){
@@ -143,6 +215,7 @@ final class K5Radio {
             }
         } catch (Throwable t) {
             fmActive = false; fmGeneration=-1; fmTuner = null; fmAudio = null;
+            sxmActive=false;sxmAvailable=false;sxmGeneration=-1;sxmTuner=null;
             metadata.station(-1,-1,-1,-1,android.os.SystemClock.elapsedRealtime());
             activationLog(activationTrace.sample(generation,tuneRequest.get(),-1,-1,android.os.SystemClock.elapsedRealtime()));
         }

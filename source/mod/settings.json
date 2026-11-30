@@ -77,8 +77,8 @@
       "key": "sxm_schema_test",
       "type": "toggle",
       "default": false,
-      "title": "SiriusXM schema discovery (experimental)",
-      "description": "Advertise a disabled experimental satellite source to test Apple schema acceptance. No tuning or entitlement changes. Restart required.",
+      "title": "SiriusXM Integration (experimental)",
+      "description": "Enable candidate SiriusXM source and read-only OEM channel catalog and current-channel metadata. Channel selection and displayed numbers require further validation. Restart required.",
       "apply": "restart"
     }
   ]
