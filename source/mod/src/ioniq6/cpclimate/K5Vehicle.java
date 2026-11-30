@@ -26,6 +26,7 @@ final class K5Vehicle extends Thread implements VehiclePage.Listener {
     String last = "";
     final ComfortThresholds comfort;
     final K5Radio radio;
+    final BoseCenterpoint bose;
     final java.util.concurrent.ArrayBlockingQueue<String> adjustments = new java.util.concurrent.ArrayBlockingQueue<String>(16);
 
     K5Vehicle(Context context, ModContext mod, VehicleState[] state, VsChannel[] lanes, VsChannel.Log log) {
@@ -46,6 +47,9 @@ final class K5Vehicle extends Thread implements VehiclePage.Listener {
         if (radio.available()) radio.describe(page);
         comfort = new ComfortThresholds(context, mod, log);
         if (comfort.present()) comfort.describe(page);
+        bose=new BoseCenterpoint(log);
+        if(mod.settingBoolean("k5_integration",true)&&bose.supported())
+            page.line("Vehicle","bose.centerpoint","Bose Centerpoint","speaker.wave.2");
         page.listener = this;
         log.log("[vehicle] K5 page initialized; shortcuts=" + shortcuts.keySet());
     }
@@ -132,6 +136,8 @@ final class K5Vehicle extends Thread implements VehiclePage.Listener {
                         comfort.refresh(fresh);
                     }
                     if (radio.available()) fresh.put("radio.status", radio.diagnosticStatus());
+                    if(enabled()&&bose.supported())fresh.put("bose.centerpoint",bose.refresh(current.connectionEpoch));
+                    if(!SessionCommandQueue.current(current,state))continue;
                     Map<Long,Object> changed = page.update(fresh);
                     if (enabled() && radio.available()) changed.putAll(radio.refreshFm());
                     if (SessionCommandQueue.current(current,state) && !changed.isEmpty())

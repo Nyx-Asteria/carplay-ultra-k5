@@ -87,6 +87,8 @@ jobs:
           java -cp "out/tests:$CP" ioniq6.cpclimate.FmMetadataTest
           javac --release 8 -cp "$CP" -d out/tests source/tests/SxmCatalogTest.java
           java -cp "out/tests:$CP" ioniq6.cpclimate.SxmCatalogTest
+          javac --release 8 -cp "$CP" -d out/tests source/tests/BoseCenterpointTest.java
+          java -cp "out/tests:$CP" ioniq6.cpclimate.BoseCenterpointTest
           NWP_SRC=.nwp/nyx-wireless-projection/src/hmgapi/mods/wireless
           javac --release 8 -cp "$CP" -d out/tests "$NWP_SRC/api/CarPlayIdentification.java" "$NWP_SRC/IdentityRegistry.java" source/tests/NwpIdentityContractTest.java
           java -cp "out/tests:$CP" ioniq6.cpclimate.NwpIdentityContractTest

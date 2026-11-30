@@ -32,6 +32,8 @@ final class RadioMetadata {
             installOne(m,context,radio,raw,program,getter,"onHDRadioSISNameReceived",0,int.class,String.class);
             installOne(m,context,radio,raw,program,getter,"onHDRadioID3TagChanged",1,int.class,int.class,String.class);
             installOne(m,context,radio,raw,program,getter,"onHDRadioID3AlbumArtReceived",2,byte[].class,String.class);
+            installOne(m,context,radio,raw,program,getter,"updateSPSNumber",3,int.class,int.class);
+            installOne(m,context,radio,raw,program,getter,"clearID3Data",4);
         }catch(Throwable t){m.log("[radio-meta] setup withheld: "+t.getClass().getSimpleName());}
     }
     private static void installOne(final ModContext m,final Context context,Class<?> radio,final Field raw,
@@ -48,7 +50,7 @@ final class RadioMetadata {
                         final long khz=K5Radio.fmKhz(captured),at=android.os.SystemClock.elapsedRealtime();
                         if(!FmCatalog.valid(khz))return;
                         final Intent event=new Intent(ACTION).setPackage("com.daudio.app.dipo")
-                                .putExtra("frequency",khz).putExtra("received",at);
+                                .putExtra("frequency",khz).putExtra("received",at).putExtra("program",capturedProgram);
                         if(kind==0){
                             if(!(p.args[1] instanceof String)||((String)p.args[1]).length()>256)return;
                             event.putExtra("field",0).putExtra("text",(String)p.args[1]);
@@ -56,12 +58,12 @@ final class RadioMetadata {
                             int reported=((Number)p.args[0]).intValue(),tag=((Number)p.args[1]).intValue();
                             if(reported!=1||capturedProgram!=1||tag<0||tag>2||!(p.args[2] instanceof String)||((String)p.args[2]).length()>256)return;
                             event.putExtra("field",tag+1).putExtra("text",(String)p.args[2]);
-                        }else{
+                        }else if(kind==2){
                             if(!(p.args[0] instanceof byte[])||!(p.args[1] instanceof String))return;
                             byte[] bytes=(byte[])p.args[0];String file=(String)p.args[1];
                             if(!FmMetadata.logoMatches(file,khz)||!FmMetadata.supported(bytes))return;
                             event.putExtra("file",file).putExtra("artwork",bytes.clone());
-                        }
+                        }else if(kind==4)event.putExtra("clearTags",true);
                         worker.execute(new Runnable(){public void run(){
                             try{
                                 long age=android.os.SystemClock.elapsedRealtime()-at;

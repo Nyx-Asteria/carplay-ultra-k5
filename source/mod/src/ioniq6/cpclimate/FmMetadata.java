@@ -9,14 +9,30 @@ final class FmMetadata {
     private final long[] received={-1,-1,-1,-1,-1};
     private final String[] text={"","","",""};
     private byte[] art=new byte[0];
+    private int program=-1;
+    private long programAt=-1;
     synchronized void station(long g,long f,long r,long s,long now){
         if(g==generation&&f==khz&&r==request&&s==station)return;
         generation=g;khz=f;request=r;station=s;since=now;
-        Arrays.fill(received,-1);Arrays.fill(text,"");art=new byte[0];
+        Arrays.fill(received,-1);Arrays.fill(text,"");art=new byte[0];program=-1;programAt=-1;
     }
     synchronized boolean current(long g,long f,long r,long s,long at,long now){
         return FmCatalog.valid(f)&&g==generation&&f==khz&&r==request&&s==station
                 &&at>=since&&at<=now&&now-at<=2000;
+    }
+    /** Program is a raw OEM observation, not an Apple multicast mapping.
+     * Reject old program events and clear old track data at a transition. */
+    synchronized boolean observeProgram(long g,long f,long r,long s,int raw,long at,long now){
+        if(raw<0||raw>255||!current(g,f,r,s,at,now)||at<programAt)return false;
+        if(program!=raw){program=raw;clearTracks(at);}
+        programAt=at;
+        return true;
+    }
+    private void clearTracks(long at){
+        for(int i=1;i<=3;i++)if(at>=received[i]){text[i]="";received[i]=at;}
+    }
+    synchronized void clearId3(long g,long f,long r,long s,int raw,long at,long now){
+        if(current(g,f,r,s,at,now)&&raw==program&&at>=programAt)clearTracks(at);
     }
     synchronized void text(long g,long f,long r,long s,int field,String value,long at,long now){
         if(field<0||field>3||value==null||value.length()>256||!current(g,f,r,s,at,now)||at<received[field])return;

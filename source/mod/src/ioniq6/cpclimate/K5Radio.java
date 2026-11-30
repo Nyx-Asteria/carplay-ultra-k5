@@ -116,7 +116,11 @@ final class K5Radio {
                     long g=CpClimate.sessionGeneration,f=i.getLongExtra("frequency",-1);
                     long request=tuneRequest.get(),station=stationRequest.get();
                     long at=i.getLongExtra("received",-1),now=android.os.SystemClock.elapsedRealtime();
-                    metadata.text(g,f,request,station,i.getIntExtra("field",-1),i.getStringExtra("text"),at,now);
+                    int program=i.getIntExtra("program",-1);
+                    if(!metadata.observeProgram(g,f,request,station,program,at,now))return;
+                    if(i.getBooleanExtra("clearTags",false))metadata.clearId3(g,f,request,station,program,at,now);
+                    int field=i.getIntExtra("field",-1);
+                    if(field==0||program==1)metadata.text(g,f,request,station,field,i.getStringExtra("text"),at,now);
                     metadata.artwork(g,f,request,station,i.getStringExtra("file"),i.getByteArrayExtra("artwork"),at,now);
                 }
             },new android.content.IntentFilter(RadioMetadata.ACTION),RadioMetadata.PERMISSION,main);
