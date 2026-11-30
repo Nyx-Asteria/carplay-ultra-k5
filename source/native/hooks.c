@@ -901,6 +901,14 @@ __attribute__((visibility("hidden"))) void cpc_info_hook(CF info) {
         (int)VSPI_LEN, (int)panels, area ? "a viewArea" : "no viewArea added", edge, pct, newer ? "950.7.1" : "stock", extras ? "on" : "off", cluster, wide ? 2 : 1, wide == 2 ? "right" : "whole", ultra == 2 ? "1920x720 (type 111, theme display ids)" : ultra ? "800x480 (type 111)" : "off");
 }
 
+/* Keep stock negotiated features in their existing order; append only missing
+ * NCPU contributions. Do not interpret or filter unknown OEM feature values. */
+static void append_setup_feature(CF features, CF feature) {
+    for (CFIndex i = 0, n = count(features); i < n; i++)
+        if (equal(at(features, i), feature)) return;
+    append(features, feature);
+}
+
 __attribute__((visibility("hidden"))) void cpc_setup_hook(CF request, CF reply) {
     if (!request || !reply) return;
     CF offered = get(request, &K_features);
@@ -930,22 +938,29 @@ __attribute__((visibility("hidden"))) void cpc_setup_hook(CF request, CF reply) 
         LOG("cp-climate: SETUP reply left stock (test variant)\n");
         return;
     }
+    CF prior = get(reply, &K_enabledFeatures);
+    if (prior && !is(prior, T_CFArrayGetTypeID)) {
+        LOG("cp-climate: SETUP malformed OEM enabledFeatures; reply unchanged\n");
+        return;
+    }
     CF features = new_array();
     if (!features) return;
-    append(features, &K_vsp);
-    /* LIVI stack/setup.rs: viewAreas always, altScreen with a cluster display */
-    if (ultra) append(features, &K_viewAreas);
-    if (ultra && alt) append(features, &K_altScreen);
-    if (iapx && iap) append(features, &K_iapChannel);
-    if (syncx && sync) append(features, &K_uiSync);
+    if (prior) for (CFIndex i = 0, n = count(prior); i < n; i++)
+        append(features, at(prior, i));
+    append_setup_feature(features, &K_vsp);
+    /* Preserve RC5/RC7 viewAreas behavior; no independent UI Sync experiment. */
+    if (ultra) append_setup_feature(features, &K_viewAreas);
+    if (ultra && alt) append_setup_feature(features, &K_altScreen);
+    if (iapx && iap) append_setup_feature(features, &K_iapChannel);
+    if (syncx && sync) append_setup_feature(features, &K_uiSync);
     int extra = extra_features();
-    if ((extra & 1) && video) append(features, &K_videoPlayback);
-    if ((extra & 2) && hevc) append(features, &K_hevc);
+    if ((extra & 1) && video) append_setup_feature(features, &K_videoPlayback);
+    if ((extra & 2) && hevc) append_setup_feature(features, &K_hevc);
     if (extra)
         LOG("cp-climate: SETUP extra features experiment: videoPlayback %s, hevc %s\n",
             (extra & 1) ? (video ? "enabled" : "not offered") : "off", (extra & 2) ? (hevc ? "enabled" : "not offered") : "off");
     put(reply, &K_enabledFeatures, features);
-    LOG("cp-climate: SETUP reply has enabledFeatures [vehicleStateProtocol%s%s%s%s%s%s]\n",
+    LOG("cp-climate: SETUP merged OEM enabledFeatures; NCPU contributions [vehicleStateProtocol%s%s%s%s%s%s]\n",
         ultra ? ", viewAreas" : "", ultra && alt ? ", altScreen" : "", iapx && iap ? ", iAPChannel" : "",
         syncx && sync ? ", uiSync" : "", (extra & 1) && video ? ", videoPlayback" : "", (extra & 2) && hevc ? ", hevc" : "");
 }
