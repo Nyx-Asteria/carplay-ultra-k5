@@ -20,3 +20,5 @@ Cycle 5: CarPlay Volume Panel uses legacy suppress_stock_volume key, default on,
 Cycle 8: FM / HD Radio Discovery default off implemented as fm_discovery. Reads OEM cached BSM and observed frequencies only, no active scan, HD subchannels pending. Independent of volume, ordinary FM tuning and seek. SiriusXM toggle remains schema-only until full integration is restored.
 
 Cycle 9: retained sxm_schema_test preference key renamed SiriusXM Integration (experimental), default off; decoded asynchronous catalog and live metadata candidate. No numeric channel mapping or tune yet. Native source ownership independent of toggle.
+
+Cycle 9 follow-up: explicit SXM source/tune now implemented on historical mode13/tuneDirect path with per-request live sub/skip/lock gating. Opaque catalog identifiers only; displayed number, Apple acceptance, actual tune and live metadata still vehicle validation. Default off.

@@ -80,7 +80,7 @@ final class VehicleState {
     private final boolean reduced;
     private final boolean volumeOnly;
     private final Set<Long> advertised = new HashSet<Long>();
-    interface Controls { void pressed(String name, Object value); }
+    interface Controls { void pressed(VehicleState owner,String name, Object value); }
     static volatile Controls mediaControls;
 
     /** the vehicle variant the phone resolves a CarPlay theme's assets by (setting vehicle_variant), "" for LIVI's stock description */
@@ -1047,7 +1047,7 @@ final class VehicleState {
             // LIVI's radio controls; the car has no radio hooked up, so they are only logged
             out.log("VS phone pressed " + name + " " + shown(e.getValue()));
             Controls media = mediaControls;
-            if (media != null) media.pressed(name, e.getValue());
+            if (media != null) media.pressed(this,name, e.getValue());
             answered.put(e.getKey(), null);
         }
         Map<Object, Object> answer = dict("command", "controlResponse", "transactionID", transaction);

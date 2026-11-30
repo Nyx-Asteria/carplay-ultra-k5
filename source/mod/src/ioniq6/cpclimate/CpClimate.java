@@ -232,13 +232,22 @@ public final class CpClimate extends ModEntry {
                 }, log, m);
                 final K5Radio radio = vehicle == null ? null : vehicle.radio;
                 VehicleState.mediaControls = new VehicleState.Controls() {
-                    public void pressed(String name, Object value) {
+                    public void pressed(VehicleState owner,String name, Object value) {
+                        if(!SessionCommandQueue.current(owner,state))return;
+                        long generation=owner.connectionEpoch.generation;
                         // LIVI controlRequest parameters: frequency (integer kHz),
                         // identifier (decimal kHz string), optional sourceIdentifier.
                         if ("tuneToFrequency".equals(name) || "tuneToIdentifier".equals(name)) {
                             if (radio == null || !(value instanceof java.util.Map)) return;
                             java.util.Map<?,?> params = (java.util.Map<?,?>) value;
                             Object source = params.get("sourceIdentifier");
+                            if("SXM".equals(source)||(source==null&&radio.sxmSelected())){
+                                if("tuneToIdentifier".equals(name)&&params.get("identifier") instanceof String) {
+                                    if(!radio.tuneSxm((String)params.get("identifier"),generation))
+                                        log.log("[radio-sxm] tune refused: unknown identifier or unavailable catalog");
+                                }
+                                return;
+                            }
                             if (source != null && !"FM".equals(source)) return;
                             Long khz = null;
                             if ("tuneToFrequency".equals(name)) khz = OpackCodec.asLong(params.get("frequency"));
@@ -255,6 +264,8 @@ public final class CpClimate extends ModEntry {
                             Object source = ((java.util.Map<?,?>) value).get("identifier");
                             if ("FM".equals(source)) {
                                 if (!radio.selectFm()) log.log("[radio] FM selection refused");
+                            } else if ("SXM".equals(source)) {
+                                if(!radio.selectSxm(generation))log.log("[radio-sxm] source selection refused");
                             } else {
                                 radio.cancelPendingTune();
                                 log.log("[radio] unsupported source selection");
@@ -269,7 +280,7 @@ public final class CpClimate extends ModEntry {
                             // FM playback controls must not accidentally control the phone.
                             return;
                         }
-                        media.pressed(name, value);
+                        media.pressed(owner,name, value);
                     }
                 };
                 m.log("[media] manual controls ready; no autoplay");

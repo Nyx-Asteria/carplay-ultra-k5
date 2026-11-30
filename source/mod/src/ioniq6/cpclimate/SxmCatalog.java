@@ -54,6 +54,13 @@ final class SxmCatalog {
         records.clear();records.putAll(next);last=at;full=rows.length>0;return true;
     }
     synchronized Row row(long g,int id){return g==generation?records.get(id):null;}
+    synchronized boolean authorizes(long g,Row expected){
+        Row current=expected==null?null:row(g,expected.id);
+        return current!=null&&current.eligible()&&current.service==expected.service;
+    }
+    static boolean liveAuthorized(int subscribed,int skipped,int locked){
+        return subscribed==1&&skipped==0&&locked==0;
+    }
     synchronized List<Object> items(long g){
         List<Object> result=new ArrayList<Object>();
         if(g!=generation)return result;

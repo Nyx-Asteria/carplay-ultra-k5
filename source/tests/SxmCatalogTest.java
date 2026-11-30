@@ -12,6 +12,10 @@ public final class SxmCatalogTest{
         check(c.accept(1,40000,40001,new SxmCatalog.Row[]{a,b,denied,conflict,new SxmCatalog.Row(12,888,1,0,"Conflict")}),"snapshot");
         check(c.items(1).size()==1&&c.row(1,10).service==900,"deny conflicting or unsubscribed");
         check("sxm:10".equals(((Map<?,?>)c.items(1).get(0)).get("identifier")),"opaque identifier");
+        check(c.authorizes(1,a)&&!c.authorizes(2,a)&&!c.authorizes(1,b),"generation/catalog authorization");
+        check(!c.authorizes(1,new SxmCatalog.Row(10,999,1,0,"Changed")),"service mismatch cannot tune");
+        for(int sub=-1;sub<=2;sub++)for(int skip=-1;skip<=2;skip++)for(int lock=-1;lock<=2;lock++)
+            check(SxmCatalog.liveAuthorized(sub,skip,lock)==(sub==1&&skip==0&&lock==0),"live authorization fails closed");
         check(SxmCatalog.parse("sxm:10")==10&&SxmCatalog.parse("10")==-1&&SxmCatalog.parse("sxm:010")==-1,"strict parser");
         check(!c.accept(1,40002,40003,new SxmCatalog.Row[0])&&c.items(1).size()==1,"transient empty retained");
         check(!c.accept(1,39999,40004,new SxmCatalog.Row[]{b}),"out of order rejected");

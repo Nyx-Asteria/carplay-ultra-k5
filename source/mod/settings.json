@@ -78,7 +78,7 @@
       "type": "toggle",
       "default": false,
       "title": "SiriusXM Integration (experimental)",
-      "description": "Enable candidate SiriusXM source and read-only OEM channel catalog and current-channel metadata. Channel selection and displayed numbers require further validation. Restart required.",
+      "description": "Enable candidate SiriusXM source, explicit source and known-channel selection, OEM catalog and current-channel metadata. No automatic tuning or subscription/lock changes. Displayed channel numbers remain unverified. Restart required.",
       "apply": "restart"
     }
   ]

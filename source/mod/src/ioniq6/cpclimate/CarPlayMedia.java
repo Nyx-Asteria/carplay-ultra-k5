@@ -113,8 +113,10 @@ final class CarPlayMedia implements VehicleState.Controls {
         }
     }
 
-    @Override public void pressed(String name, Object value) {
-        if (!mod.enabled() || !mod.settingBoolean("k5_integration", true) || !CpClimate.sessionActive) return;
+    @Override public void pressed(VehicleState owner,String name, Object value) {
+        if (owner==null || !VsChannel.epochCurrent(owner.connectionEpoch)
+                || !mod.enabled() || !mod.settingBoolean("k5_integration", true) || !CpClimate.sessionActive) return;
+        final long generation=owner.connectionEpoch.generation;
         final String button = "play".equals(name) ? "Play" : "pause".equals(name) ? "Pause"
                 : "nextItem".equals(name) ? "ScanNextTrack" : "previousItem".equals(name) ? "ScanPreviousTrack" : null;
         if (button == null) return;
@@ -122,7 +124,7 @@ final class CarPlayMedia implements VehicleState.Controls {
         synchronized (this) {
             session = current;
         }
-        if (session == null || !owns(session)) return;
+        if (session == null || session.generation!=generation || !owns(session)) return;
         later.post(new Runnable() {
             @Override public void run() { press(session, button); }
         }, 0);

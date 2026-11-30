@@ -324,40 +324,47 @@ final class K5Radio {
         return posted;
     }
 
-    synchronized boolean selectFm() {
-        long generation=CpClimate.sessionGeneration;
-        if(!probeActive(generation))return false;
-        long current=tuneRequest.get();
-        if(sourceRequest.matches(generation,current,2,android.os.SystemClock.elapsedRealtime()))return true;
+    synchronized boolean selectFm() { return selectExplicit(CpClimate.sessionGeneration,2); }
+    synchronized boolean selectSxm(long generation) { return selectExplicit(generation,13); }
+    private boolean sxmReady(long generation) {
+        return probeActive(generation)&&SxmCatalogBridge.enabled(mod)&&sxmAvailable&&sxmGeneration==generation;
+    }
+    private boolean selectExplicit(long generation,int target) {
+        if(!probeActive(generation)||(target==13&&!sxmReady(generation)))return false;
+        long active=tuneRequest.get();
+        if(sourceRequest.matches(generation,active,target,android.os.SystemClock.elapsedRealtime()))return true;
         long request=tuneRequest.incrementAndGet();
         stationRequest.incrementAndGet();
         sourceRequest.clear();
-        return fmSelected()||selectFm(generation,request);
+        return (target==2?fmSelected():sxmSelected())||selectMode(generation,request,target);
     }
     private boolean selectFm(final long generation,final long request) {
-        if(!probeActive(generation))return false;
-        sourceRequest.begin(generation,request,2,android.os.SystemClock.elapsedRealtime());
+        return selectMode(generation,request,2);
+    }
+    private boolean selectMode(final long generation,final long request,final int target) {
+        if(!probeActive(generation)||(target!=2&&target!=13)||(target==13&&!sxmReady(generation)))return false;
+        sourceRequest.begin(generation,request,target,android.os.SystemClock.elapsedRealtime());
         boolean queued=enqueue(new Runnable(){public void run(){
-            if(!pending(generation,request)){sourceRequest.clearIf(generation,request);return;}
+            if(!pending(generation,request,target)){sourceRequest.clearIf(generation,request);return;}
             try{
                 if(!"7c99638e39c369c45fab9c485b103cf0".equals(ModContext.md5("/system/framework/automotive.odex"))){
                     sourceRequest.clearIf(generation,request);return;
                 }
                 if(!main.post(new Runnable(){public void run(){
-                    if(!pending(generation,request)){sourceRequest.clearIf(generation,request);return;}
+                    if(!pending(generation,request,target)){sourceRequest.clearIf(generation,request);return;}
                     try{
                         Class<?> type=Class.forName("com.hkmc.mode.ModeManager");
                         java.lang.reflect.Method change=type.getMethod("changeMode",Integer.class);
                         if(change.getReturnType()!=boolean.class){sourceRequest.clearIf(generation,request);return;}
                         Object manager=type.getConstructor(Context.class).newInstance(context);
-                        if(!pending(generation,request)){sourceRequest.clearIf(generation,request);return;}
-                        activationLog(activationTrace.begin(generation,request,2,android.os.SystemClock.elapsedRealtime()));
-                        Object result=change.invoke(manager,Integer.valueOf(2));
+                        if(!pending(generation,request,target)){sourceRequest.clearIf(generation,request);return;}
+                        activationLog(activationTrace.begin(generation,request,target,android.os.SystemClock.elapsedRealtime()));
+                        Object result=change.invoke(manager,Integer.valueOf(target));
                         activationLog(activationTrace.result(generation,request,Boolean.TRUE.equals(result),android.os.SystemClock.elapsedRealtime()));
                         if(!Boolean.TRUE.equals(result))sourceRequest.clearIf(generation,request);
                     }catch(Throwable t){
                         sourceRequest.clearIf(generation,request);
-                        log.log("[radio] FM selection failed: "+t.getClass().getSimpleName());
+                        log.log("[radio] mode "+target+" selection failed: "+t.getClass().getSimpleName());
                     }
                 }}))sourceRequest.clearIf(generation,request);
             }catch(Throwable t){sourceRequest.clearIf(generation,request);}
@@ -365,9 +372,69 @@ final class K5Radio {
         if(!queued)sourceRequest.clearIf(generation,request);
         return queued;
     }
-    private boolean pending(long generation,long request) {
+    private boolean pending(long generation,long request,int target) {
         return probeActive(generation)&&request==tuneRequest.get()
-                &&sourceRequest.matches(generation,request,2,android.os.SystemClock.elapsedRealtime());
+                &&(target!=13||sxmReady(generation))
+                &&sourceRequest.matches(generation,request,target,android.os.SystemClock.elapsedRealtime());
+    }
+
+    /** Only identifiers actually emitted from the current decoded catalog
+     * can be tuned. Numeric display-channel guesses are never accepted. */
+    synchronized boolean tuneSxm(String identifier,final long generation){
+        final int id=SxmCatalog.parse(identifier);
+        final SxmCatalog.Row row=sxmCatalog.row(generation,id);
+        if(!sxmReady(generation)||row==null)return false;
+        final long station=stationRequest.incrementAndGet();
+        long active=tuneRequest.get();
+        boolean waiting=sourceRequest.matches(generation,active,13,android.os.SystemClock.elapsedRealtime());
+        final long request=waiting?active:tuneRequest.incrementAndGet();
+        if(sxmSelected())return queueSxmTune(generation,request,station,row);
+        if(!waiting&&!selectMode(generation,request,13))return false;
+        boolean posted=main.postDelayed(new Runnable(){public void run(){
+            if(!current(generation,request,station)||!sxmReady(generation))return;
+            if(!sourceRequest.matches(generation,request,13,android.os.SystemClock.elapsedRealtime())){
+                log.log("[radio-sxm] activation expired; pending tune discarded");return;
+            }
+            if(sxmSelected()){queueSxmTune(generation,request,station,row);return;}
+            main.postDelayed(this,250);
+        }},250);
+        if(!posted)sourceRequest.clearIf(generation,request);
+        return posted;
+    }
+    private boolean ownsSxm(Object audio)throws Exception{
+        return readInt(audio,CarAudio.IFACE,"getAudioMode")==4&&readInt(audio,CarAudio.IFACE,"getCurStreamType")==41;
+    }
+    private int channelFlag(Object tuner,String name,int id)throws Exception{
+        java.lang.reflect.Method method=Class.forName(SXM_IFACE).getMethod(name,int.class);
+        if(tuner==null||method.getReturnType()!=int.class)return -1;
+        return ((Integer)method.invoke(tuner,id)).intValue();
+    }
+    private boolean sxmRequestCurrent(long generation,long request,long station,SxmCatalog.Row row){
+        return current(generation,request,station)&&sxmReady(generation)
+                &&sxmCatalog.authorizes(generation,row);
+    }
+    private boolean queueSxmTune(final long generation,final long request,final long station,final SxmCatalog.Row row){
+        if(!sxmRequestCurrent(generation,request,station,row)||!sxmSelected())return false;
+        return enqueue(new Runnable(){public void run(){
+            try{
+                if(!sxmRequestCurrent(generation,request,station,row))return;
+                Object audio=service(CarAudio.SERVICE,CarAudio.IFACE);
+                Object tuner=service(serviceName("SXM65H_SERVICE"),SXM_IFACE);
+                if(tuner==null||!ownsSxm(audio))return;
+                java.lang.reflect.Method tune=Class.forName(SXM_IFACE).getMethod("tuneDirect",int.class,boolean.class);
+                if(tune.getReturnType()!=int.class)return;
+                if(!sxmRequestCurrent(generation,request,station,row))return;
+                int subscribed=channelFlag(tuner,"isChannelSubscribed",row.id);
+                int skipped=channelFlag(tuner,"isChannelSkipped",row.id);
+                int locked=channelFlag(tuner,"isChannelLocked",row.id);
+                if(!SxmCatalog.liveAuthorized(subscribed,skipped,locked)){
+                    log.log("[radio-sxm] requested ID withheld by live eligibility checks");return;
+                }
+                if(!ownsSxm(audio)||!sxmRequestCurrent(generation,request,station,row))return;
+                Object result=tune.invoke(tuner,row.id,false);
+                log.log("[radio-sxm] native tune opaqueID="+row.id+" serviceID="+row.service+" result="+result+"; awaiting OEM feedback");
+            }catch(Throwable t){log.log("[radio-sxm] tune failed: "+t.getClass().getSimpleName());}
+        }});
     }
 
     boolean fmSelected() { return fmActive && probeActive(fmGeneration); }
