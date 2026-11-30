@@ -122,7 +122,15 @@ final class K5Radio {
                     long request=tuneRequest.get(),station=stationRequest.get();
                     long at=i.getLongExtra("received",-1),now=android.os.SystemClock.elapsedRealtime();
                     int program=i.getIntExtra("program",-1);
+                    if(i.getBooleanExtra("rds",false)){
+                        if(metadata.rds(g,f,request,station,i.getStringExtra("text"),at,now))
+                            log.log("[radio-meta] RDS PI matched frequency="+f);
+                        return;
+                    }
                     if(!metadata.observeProgram(g,f,request,station,program,at,now))return;
+                    if(i.hasExtra("spsBand")&&i.hasExtra("spsValue"))
+                        log.log("[radio-meta] HD observation frequency="+f+" band="+i.getIntExtra("spsBand",-1)
+                                +" value="+i.getIntExtra("spsValue",-1)+" program="+program);
                     if(i.getBooleanExtra("clearTags",false))metadata.clearId3(g,f,request,station,program,at,now);
                     int field=i.getIntExtra("field",-1);
                     if(field==0||program==1)metadata.text(g,f,request,station,field,i.getStringExtra("text"),at,now);
@@ -213,7 +221,7 @@ final class K5Radio {
             values.put(4116L, fmActive ? Long.toString(khz) : "");
             refreshSxm(values,generation,mode,stream);
             if(discovery){
-                if(fmActive)catalog.observe(khz,metadata.name());
+                if(fmActive&&current(generation,request,station))catalog.observe(khz,metadata.name(generation,khz,request,station));
                 if(fmTuner!=null&&catalog.shouldPoll(android.os.SystemClock.elapsedRealtime())){
                     try{
                         java.util.Set<Long> result=readFmCache(fmTuner);
