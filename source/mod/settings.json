@@ -5,7 +5,7 @@
       "key": "k5_integration",
       "type": "toggle",
       "default": true,
-      "title": "K5 vehicle integration",
+      "title": "K5 Vehicle Integration",
       "description": "Climate, front seats, Vehicle app, Comfort, media and radio shortcut. Volume panel is configured separately. Restart required.",
       "apply": "restart"
     },
@@ -18,27 +18,19 @@
       "apply": "restart"
     },
     {
-      "key": "suppress_stock_media",
+      "key": "fm_discovery",
       "type": "toggle",
       "default": false,
-      "title": "Suppress stock media popup (experimental)",
-      "description": "Hide DiPO music OSD only during an active foreground CarPlay session. Restart recommended.",
+      "title": "FM / HD Radio Discovery",
+      "description": "Show OEM cached FM stations and stations observed during this session. Does not start a scan or tune automatically. HD subchannel discovery is not yet implemented.",
       "apply": "restart"
     },
     {
-      "key": "parked_video",
+      "key": "sxm_schema_test",
       "type": "toggle",
       "default": false,
-      "title": "Parked AirPlay video",
-      "description": "Allow video only during an active CarPlay session with fresh Park feedback. Restart required.",
-      "apply": "restart"
-    },
-    {
-      "key": "video_audio",
-      "type": "toggle",
-      "default": false,
-      "title": "AirPlay video audio (experimental)",
-      "description": "Try local video sound while parked. Fall back to picture-only if audio output fails. Restart required.",
+      "title": "SiriusXM Integration",
+      "description": "Enable candidate SiriusXM source, explicit source and known-channel selection, OEM catalog and current-channel metadata. No automatic tuning or subscription/lock changes. Displayed channel numbers remain unverified. Restart required.",
       "apply": "restart"
     },
     {
@@ -66,27 +58,11 @@
       "apply": "restart"
     },
     {
-      "key": "fm_discovery",
-      "type": "toggle",
-      "default": false,
-      "title": "FM / HD Radio Discovery",
-      "description": "Show OEM cached FM stations and stations observed during this session. Does not start a scan or tune automatically. HD subchannel discovery is not yet implemented.",
-      "apply": "restart"
-    },
-    {
-      "key": "sxm_schema_test",
-      "type": "toggle",
-      "default": false,
-      "title": "SiriusXM Integration (experimental)",
-      "description": "Enable candidate SiriusXM source, explicit source and known-channel selection, OEM catalog and current-channel metadata. No automatic tuning or subscription/lock changes. Displayed channel numbers remain unverified. Restart required.",
-      "apply": "restart"
-    },
-    {
       "key": "diagnostic_logging",
       "type": "toggle",
       "default": false,
       "title": "Diagnostic Logging",
-      "description": "Record bounded session and startup diagnostics locally and automatically export finalized reports to USB. No raw protocol bodies. Restart required.",
+      "description": "Record bounded session and startup diagnostics locally and automatically export finalized reports to USB. No raw protocol bodies. Enable before reproducing an issue; restart required.",
       "apply": "restart"
     }
   ]

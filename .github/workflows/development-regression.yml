@@ -120,6 +120,9 @@ jobs:
           java -cp "out/tests:$CP" ioniq6.cpclimate.VehiclePageOwnershipTest
           javac --release 8 -cp "$CP" -d out/tests source/tests/ProjectionLifecycleTest.java
           java -cp "out/tests:$CP" ioniq6.cpclimate.ProjectionLifecycleTest
+          javac --release 8 -cp "$CP" -d out/tests source/tests/StableRuntimeTest.java
+          java -cp "out/tests:$CP" ioniq6.cpclimate.StableRuntimeTest
+          python3 source/tests/check-stable-settings.py
           javac --release 8 -cp "$CP" -d out/tests source/tests/SessionCommandQueueTest.java
           java -cp "out/tests:$CP" ioniq6.cpclimate.SessionCommandQueueTest
           javac --release 8 -cp "$CP" -d out/tests source/tests/AudioFeedbackTest.java
