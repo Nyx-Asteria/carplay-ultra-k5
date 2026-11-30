@@ -77,6 +77,10 @@ jobs:
           java -cp "out/tests:$CP" ioniq6.cpclimate.PassengerTempTraceTest
           java -cp "out/tests:$CP" ioniq6.cpclimate.SeatCommandTraceTest
           java -cp "out/tests:$CP" ioniq6.cpclimate.ClimateSnapshotTest
+          javac --release 8 -cp "$CP" -d out/tests source/tests/RadioSourceRequestTest.java source/tests/RadioActivationTraceTest.java source/tests/RadioRequestTest.java
+          java -cp "out/tests:$CP" ioniq6.cpclimate.RadioSourceRequestTest
+          java -cp "out/tests:$CP" ioniq6.cpclimate.RadioActivationTraceTest
+          java -cp "out/tests:$CP" ioniq6.cpclimate.RadioRequestTest
           NWP_SRC=.nwp/nyx-wireless-projection/src/hmgapi/mods/wireless
           javac --release 8 -cp "$CP" -d out/tests "$NWP_SRC/api/CarPlayIdentification.java" "$NWP_SRC/IdentityRegistry.java" source/tests/NwpIdentityContractTest.java
           java -cp "out/tests:$CP" ioniq6.cpclimate.NwpIdentityContractTest

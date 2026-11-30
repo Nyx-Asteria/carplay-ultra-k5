@@ -29,6 +29,9 @@ final class K5Radio {
     }
     private volatile String probeStatus = "Ready";
     private volatile boolean fmActive;
+    private volatile long fmGeneration=-1;
+    private final RadioActivationTrace activationTrace=new RadioActivationTrace();
+    private void activationLog(String event){if(event!=null)log.log("[radio-source] "+event);}
     private Object fmTuner, fmAudio;
     private static final String RADIO_IFACE = "com.hkmc.media.IRadioService";
 
@@ -53,7 +56,8 @@ final class K5Radio {
         values.put(4355L, "");
         values.put(4359L, 0L);
         values.put(4117L, ClimateMap.BLANK);
-        if (!enabled() || !CpClimate.sessionActive) { fmActive = false; return values; }
+        final long generation=CpClimate.sessionGeneration;
+        if (!probeActive(generation)) { fmActive = false; fmGeneration=-1; return values; }
         try {
             if (!"7c99638e39c369c45fab9c485b103cf0".equals(ModContext.md5("/system/framework/automotive.odex"))) { fmActive = false; return values; }
             if (fmTuner == null) fmTuner = service(serviceName("RADIO_SERVICE"), RADIO_IFACE);
@@ -62,7 +66,10 @@ final class K5Radio {
             int mode = readInt(fmAudio, CarAudio.IFACE, "getAudioMode");
             int stream = readInt(fmAudio, CarAudio.IFACE, "getCurStreamType");
             // RC4 observed FM mode 2 / stream 38, AM mode 1 / stream 39.
+            if (!probeActive(generation)) { fmActive=false; fmGeneration=-1; return values; }
             fmActive = khz > 0 && mode == 2 && stream == 38;
+            fmGeneration=generation;
+            activationLog(activationTrace.sample(generation,tuneRequest.get(),mode,stream,android.os.SystemClock.elapsedRealtime()));
             if (fmActive) {
                 values.put(4117L, khz);
                 values.put(4354L, "FM");
@@ -73,130 +80,162 @@ final class K5Radio {
             // The command path still checks active source ownership before tuning.
             values.put(4115L, !(fmTuner != null && fmAudio != null && khz > 0));
             values.put(4116L, fmActive ? Long.toString(khz) : "");
-        } catch (Throwable t) { fmActive = false; fmTuner = null; fmAudio = null; }
+        } catch (Throwable t) {
+            fmActive = false; fmGeneration=-1; fmTuner = null; fmAudio = null;
+            activationLog(activationTrace.sample(generation,tuneRequest.get(),-1,-1,android.os.SystemClock.elapsedRealtime()));
+        }
         return values;
     }
 
-    /** Queue a seek only for the already-active FM tuner; never route a radio seek to the phone.
-     * Recheck source ownership on the worker immediately before the OEM command. */
-    private final java.util.concurrent.ExecutorService fmCommands =
-            java.util.concurrent.Executors.newSingleThreadExecutor();
-    boolean seekFm(final boolean up) {
-        if (!enabled() || !CpClimate.sessionActive || !fmActive) return false;
-        final long generation = CpClimate.sessionGeneration;
-        fmCommands.execute(new Runnable() {
-            public void run() {
-                if (!probeActive(generation)) return;
-                try {
-                    Object audio = service(CarAudio.SERVICE, CarAudio.IFACE);
-                    if (readInt(audio, CarAudio.IFACE, "getAudioMode") != 2
-                            || readInt(audio, CarAudio.IFACE, "getCurStreamType") != 38) return;
-                    Object tuner = service(serviceName("RADIO_SERVICE"), RADIO_IFACE);
-                    if (tuner == null || !probeActive(generation)) return;
-                    java.lang.reflect.Method method = Class.forName(RADIO_IFACE).getMethod(up ? "seekUp" : "seekDown");
-                    if (method.getReturnType() != void.class) return;
-                    method.invoke(tuner);
-                    log.log("[radio] FM seek " + (up ? "up" : "down"));
-                } catch (Throwable t) { log.log("[radio] FM seek failed: " + t.getClass().getSimpleName()); }
-            }
-        });
-        return true;
+    /** Bounded worker; no unbounded queue of tuner changes after a blocked Binder. */
+    private final java.util.concurrent.ThreadPoolExecutor fmCommands =
+            new java.util.concurrent.ThreadPoolExecutor(1,1,0L,java.util.concurrent.TimeUnit.MILLISECONDS,
+                    new java.util.concurrent.ArrayBlockingQueue<Runnable>(16));
+    private boolean enqueue(Runnable work) {
+        try { fmCommands.execute(work); return true; }
+        catch (java.util.concurrent.RejectedExecutionException e) {
+            log.log("[radio] command queue full; request withheld"); return false;
+        }
+    }
+    private final java.util.concurrent.atomic.AtomicLong tuneRequest=new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.concurrent.atomic.AtomicLong stationRequest=new java.util.concurrent.atomic.AtomicLong();
+    private final RadioSourceRequest sourceRequest=new RadioSourceRequest();
+
+    static boolean currentRadioRequest(long request,long station,long activeRequest,long activeStation) {
+        return request==activeRequest && station==activeStation;
+    }
+    private boolean current(long generation,long request,long station) {
+        return probeActive(generation) && currentRadioRequest(request,station,tuneRequest.get(),stationRequest.get());
+    }
+    private boolean ownsFm(Object audio) throws Exception {
+        return readInt(audio,CarAudio.IFACE,"getAudioMode")==2
+                && readInt(audio,CarAudio.IFACE,"getCurStreamType")==38;
+    }
+    private boolean validFm(long khz) {
+        return khz>=87900 && khz<=107900 && (khz-87900)%200==0;
     }
 
-    /** US FM: odd 200 kHz channels, OEM frequency in 10 kHz units.
-     * RadioNA WrapperUtil identifies the boolean as isFMStep50KHz; the
-     * two-argument MicomRadioManager overload supplies PI/PTy zero. */
-    boolean tuneFm(final long khz) {
-        if (khz < 87900 || khz > 107900 || (khz - 87900) % 200 != 0
-                || !enabled() || !CpClimate.sessionActive || !fmActive) return false;
-        final long generation = CpClimate.sessionGeneration;
-        fmCommands.execute(new Runnable() {
-            public void run() {
-                if (!probeActive(generation)) return;
-                try {
-                    Object audio = service(CarAudio.SERVICE, CarAudio.IFACE);
-                    if (readInt(audio, CarAudio.IFACE, "getAudioMode") != 2
-                            || readInt(audio, CarAudio.IFACE, "getCurStreamType") != 38) return;
-                    Object tuner = service(serviceName("RADIO_SERVICE"), RADIO_IFACE);
-                    if (tuner == null || !probeActive(generation)) return;
-                    java.lang.reflect.Method method = Class.forName(RADIO_IFACE).getMethod(
-                            "directTune", int.class, boolean.class, int.class, int.class);
-                    if (method.getReturnType() != boolean.class) return;
-                    Object result = method.invoke(tuner, (int)(khz / 10), false, 0, 0);
-                    log.log("[radio] FM tune " + khz + " kHz accepted=" + result);
-                } catch (Throwable t) { log.log("[radio] FM tune failed: " + t.getClass().getSimpleName()); }
-            }
-        });
-        return true;
+    synchronized void cancelPendingTune() {
+        tuneRequest.incrementAndGet(); stationRequest.incrementAndGet(); sourceRequest.clear();
     }
 
-    /** Explicit FM selection via the stock framework wrapper. Never invoked on connect.
-     * DL322 260507 automotive.odex: ModeManager(Context), changeMode(Integer):boolean,
-     * ModeConstants.ModeType FM1=2. Foreground behavior requires parked validation. */
-    // A tune with explicit FM source may activate FM first. Only the latest
-    // pending request is retained; it expires and cannot cross sessions.
-    private final java.util.concurrent.atomic.AtomicLong tuneRequest = new java.util.concurrent.atomic.AtomicLong();
-    void cancelPendingTune() { tuneRequest.incrementAndGet(); }
-    boolean selectAndTuneFm(final long khz) {
-        if (khz < 87900 || khz > 107900 || (khz - 87900) % 200 != 0
-                || !enabled() || !CpClimate.sessionActive) return false;
-        final long generation = CpClimate.sessionGeneration;
-        final long request = tuneRequest.incrementAndGet();
-        if (fmActive) return tuneFm(khz);
-        if (!selectFm(request)) return false;
-        final long deadline = android.os.SystemClock.elapsedRealtime() + 5000;
-        main.postDelayed(new Runnable() {
-            public void run() {
-                if (!probeActive(generation) || request != tuneRequest.get()) return;
-                if (android.os.SystemClock.elapsedRealtime() >= deadline) {
-                    log.log("[radio] FM activation timed out; pending tune discarded");
-                    return;
+    synchronized boolean seekFm(final boolean up) {
+        final long generation=CpClimate.sessionGeneration;
+        if(!probeActive(generation)||!fmSelected())return false;
+        final long request=tuneRequest.incrementAndGet(),station=stationRequest.incrementAndGet();
+        sourceRequest.clear();
+        return enqueue(new Runnable(){public void run(){
+            if(!current(generation,request,station))return;
+            try{
+                Object audio=service(CarAudio.SERVICE,CarAudio.IFACE);
+                if(!ownsFm(audio))return;
+                Object tuner=service(serviceName("RADIO_SERVICE"),RADIO_IFACE);
+                if(tuner==null||!current(generation,request,station))return;
+                java.lang.reflect.Method method=Class.forName(RADIO_IFACE).getMethod(up?"seekUp":"seekDown");
+                if(method.getReturnType()!=void.class||!ownsFm(audio)||!current(generation,request,station))return;
+                method.invoke(tuner);
+                log.log("[radio] FM seek "+(up?"up":"down")+" dispatched");
+            }catch(Throwable t){log.log("[radio] FM seek failed: "+t.getClass().getSimpleName());}
+        }});
+    }
+
+    synchronized boolean tuneFm(final long khz) {
+        final long generation=CpClimate.sessionGeneration;
+        if(!validFm(khz)||!probeActive(generation)||!fmSelected())return false;
+        final long request=tuneRequest.incrementAndGet(),station=stationRequest.incrementAndGet();
+        sourceRequest.clear();
+        return tuneFm(khz,generation,request,station);
+    }
+    private boolean tuneFm(final long khz,final long generation,final long request,final long station) {
+        if(!validFm(khz)||!current(generation,request,station)||!fmSelected())return false;
+        return enqueue(new Runnable(){public void run(){
+            if(!current(generation,request,station))return;
+            try{
+                Object audio=service(CarAudio.SERVICE,CarAudio.IFACE);
+                if(!ownsFm(audio))return;
+                Object tuner=service(serviceName("RADIO_SERVICE"),RADIO_IFACE);
+                if(tuner==null||!current(generation,request,station))return;
+                java.lang.reflect.Method method=Class.forName(RADIO_IFACE).getMethod(
+                        "directTune",int.class,boolean.class,int.class,int.class);
+                if(method.getReturnType()!=boolean.class||!ownsFm(audio)||!current(generation,request,station))return;
+                Object result=method.invoke(tuner,(int)(khz/10),false,0,0);
+                log.log("[radio] FM tune "+khz+" kHz accepted="+result);
+            }catch(Throwable t){log.log("[radio] FM tune failed: "+t.getClass().getSimpleName());}
+        }});
+    }
+
+    /** Preserve explicit OEM mode selection; do not activate on connect.
+     * Separate source/station tokens let duplicate source selections coalesce
+     * while the latest requested station wins. */
+    synchronized boolean selectAndTuneFm(final long khz) {
+        final long generation=CpClimate.sessionGeneration;
+        if(!validFm(khz)||!probeActive(generation))return false;
+        final long station=stationRequest.incrementAndGet();
+        long now=android.os.SystemClock.elapsedRealtime();
+        long active=tuneRequest.get();
+        boolean pending=sourceRequest.matches(generation,active,2,now);
+        final long request=pending?active:tuneRequest.incrementAndGet();
+        if(fmSelected())return tuneFm(khz,generation,request,station);
+        if(!pending&&!selectFm(generation,request))return false;
+        boolean posted=main.postDelayed(new Runnable(){public void run(){
+            if(!current(generation,request,station))return;
+            if(!sourceRequest.matches(generation,request,2,android.os.SystemClock.elapsedRealtime())){
+                log.log("[radio] pending FM tune expired or canceled");return;
+            }
+            if(fmSelected()){tuneFm(khz,generation,request,station);return;}
+            main.postDelayed(this,250);
+        }},250);
+        if(!posted)sourceRequest.clearIf(generation,request);
+        return posted;
+    }
+
+    synchronized boolean selectFm() {
+        long generation=CpClimate.sessionGeneration;
+        if(!probeActive(generation))return false;
+        long current=tuneRequest.get();
+        if(sourceRequest.matches(generation,current,2,android.os.SystemClock.elapsedRealtime()))return true;
+        long request=tuneRequest.incrementAndGet();
+        stationRequest.incrementAndGet();
+        sourceRequest.clear();
+        return fmSelected()||selectFm(generation,request);
+    }
+    private boolean selectFm(final long generation,final long request) {
+        if(!probeActive(generation))return false;
+        sourceRequest.begin(generation,request,2,android.os.SystemClock.elapsedRealtime());
+        boolean queued=enqueue(new Runnable(){public void run(){
+            if(!pending(generation,request)){sourceRequest.clearIf(generation,request);return;}
+            try{
+                if(!"7c99638e39c369c45fab9c485b103cf0".equals(ModContext.md5("/system/framework/automotive.odex"))){
+                    sourceRequest.clearIf(generation,request);return;
                 }
-                if (fmActive) { tuneFm(khz); return; }
-                main.postDelayed(this, 250);
-            }
-        }, 250);
-        return true;
+                if(!main.post(new Runnable(){public void run(){
+                    if(!pending(generation,request)){sourceRequest.clearIf(generation,request);return;}
+                    try{
+                        Class<?> type=Class.forName("com.hkmc.mode.ModeManager");
+                        java.lang.reflect.Method change=type.getMethod("changeMode",Integer.class);
+                        if(change.getReturnType()!=boolean.class){sourceRequest.clearIf(generation,request);return;}
+                        Object manager=type.getConstructor(Context.class).newInstance(context);
+                        if(!pending(generation,request)){sourceRequest.clearIf(generation,request);return;}
+                        activationLog(activationTrace.begin(generation,request,2,android.os.SystemClock.elapsedRealtime()));
+                        Object result=change.invoke(manager,Integer.valueOf(2));
+                        activationLog(activationTrace.result(generation,request,Boolean.TRUE.equals(result),android.os.SystemClock.elapsedRealtime()));
+                        if(!Boolean.TRUE.equals(result))sourceRequest.clearIf(generation,request);
+                    }catch(Throwable t){
+                        sourceRequest.clearIf(generation,request);
+                        log.log("[radio] FM selection failed: "+t.getClass().getSimpleName());
+                    }
+                }}))sourceRequest.clearIf(generation,request);
+            }catch(Throwable t){sourceRequest.clearIf(generation,request);}
+        }});
+        if(!queued)sourceRequest.clearIf(generation,request);
+        return queued;
+    }
+    private boolean pending(long generation,long request) {
+        return probeActive(generation)&&request==tuneRequest.get()
+                &&sourceRequest.matches(generation,request,2,android.os.SystemClock.elapsedRealtime());
     }
 
-    boolean selectFm() { return selectFm(tuneRequest.incrementAndGet()); }
-
-    private boolean selectFm(final long request) {
-        if (!enabled() || !CpClimate.sessionActive) return false;
-        final long generation = CpClimate.sessionGeneration;
-        fmCommands.execute(new Runnable() {
-            public void run() {
-                if (!probeActive(generation) || request != tuneRequest.get()) return;
-                try {
-                    if (!"7c99638e39c369c45fab9c485b103cf0".equals(
-                            ModContext.md5("/system/framework/automotive.odex"))) return;
-                    // Construct the framework wrapper on a Looper thread, as its
-                    // implementation can create Handler-backed listener transports.
-                    main.post(new Runnable() {
-                        public void run() {
-                            if (!probeActive(generation) || request != tuneRequest.get()) return;
-                            try {
-                                Class<?> type = Class.forName("com.hkmc.mode.ModeManager");
-                                java.lang.reflect.Method change = type.getMethod("changeMode", Integer.class);
-                                if (change.getReturnType() != boolean.class) return;
-                                Object manager = type.getConstructor(Context.class).newInstance(context);
-                                if (!probeActive(generation) || request != tuneRequest.get()) return;
-                                Object accepted = change.invoke(manager, Integer.valueOf(2));
-                                log.log("[radio] OEM FM1 mode request accepted=" + accepted);
-                            } catch (Throwable t) {
-                                log.log("[radio] FM selection failed: " + t.getClass().getSimpleName());
-                            }
-                        }
-                    });
-                } catch (Throwable t) {
-                    log.log("[radio] FM selection unavailable: " + t.getClass().getSimpleName());
-                }
-            }
-        });
-        return true;
-    }
-
-    boolean fmSelected() { return fmActive; }
+    boolean fmSelected() { return fmActive && probeActive(fmGeneration); }
 
     String diagnosticStatus() { return probeStatus; }
     private boolean probing;
