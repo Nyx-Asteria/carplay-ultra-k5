@@ -39,6 +39,15 @@ final class NcpuDiagnostics implements VsChannel.Log {
     }
     private boolean enabled(){return writer!=null&&mod.enabled()&&mod.settingBoolean("diagnostic_logging",false);}
     boolean captureEnabled(){return enabled();}
+    @Override public boolean telemetryEnabled(){return enabled();}
+    @Override public synchronized void owned(VsChannel.Epoch owner,String message){
+        if(!enabled()||owner==null||owner.generation!=generation||!owner.active)return;
+        if(endingMono>=0 && !message.contains("state=closed"))return;
+        Category category=message.startsWith("[vsp-traffic]")?Category.CORE:Category.AUDIO;
+        Entry e=new Entry(new DiagnosticEvent(category,Level.INFO,message),
+                System.currentTimeMillis(),SystemClock.elapsedRealtime(),++sequence);
+        write(generation,e,endingMono>=0?"owned_teardown":"owned_observation");
+    }
     void startNative(){if(enabled())new NativeDiagnosticCapture(this).start();}
 
     synchronized void nativeObservation(NativeDiagnosticLine event){

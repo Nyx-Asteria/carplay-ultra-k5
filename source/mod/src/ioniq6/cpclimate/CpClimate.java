@@ -170,6 +170,7 @@ public final class CpClimate extends ModEntry {
             VehicleState[] state = new VehicleState[1];
             VsChannel[] lanes = new VsChannel[2];
             for (int lane = 0; lane < 2; lane++) lanes[lane] = new VsChannel(lane, dir, log, state, lanes);
+            if(diagnostic.captureEnabled())new ProjectionObservation(app.context,diagnostic,lanes).start();
 
             // M4: the car's climate on CarPlay both ways (CarClimate reads it and sends the phone's changes)
             CarClimate.configureTestSwitches(m);

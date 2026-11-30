@@ -67,6 +67,8 @@ final class VsChannel extends Thread {
     /** where the log goes: CpClimate's ModContext on the car, stdout in tests */
     interface Log {
         void log(String m);
+        default boolean telemetryEnabled(){return false;}
+        default void owned(Epoch owner,String message) { }
     }
 
     final int lane;
@@ -84,6 +86,7 @@ final class VsChannel extends Thread {
         final OutputStream os;
         final ChaChaPoly cipher;
         final Socket sock;
+        LaneTraffic traffic;
 
         Writer(Socket sock, OutputStream os, ChaChaPoly cipher) {
             this.sock = sock;
@@ -92,7 +95,9 @@ final class VsChannel extends Thread {
         }
 
         synchronized void send(byte[] p) throws java.io.IOException {
-            os.write(cipher.seal(p));
+            byte[] sealed=cipher.seal(p);
+            os.write(sealed);
+            if(traffic!=null)traffic.sent(sealed.length,System.nanoTime()/1000000L);
         }
     }
 
@@ -119,6 +124,15 @@ final class VsChannel extends Thread {
     static boolean ownsConnection(VehicleState owner, VehicleState active, Socket socket, Socket currentSocket) {
         return owner != null && owner == active && epochCurrent(owner.connectionEpoch)
                 && socket != null && socket == currentSocket && !socket.isClosed();
+    }
+
+    void observeTraffic(Epoch epoch) {
+        Writer w;
+        synchronized(this){
+            w=writerOwner!=null&&writerOwner.connectionEpoch==epoch&&writer!=null&&writer.sock==current&&!current.isClosed()?writer:null;
+        }
+        if(w!=null&&w.traffic!=null)out.owned(epoch,"[vsp-traffic] lane="+lane+" state=open "+w.traffic.summary(System.nanoTime()/1000000L));
+        else out.owned(epoch,"[vsp-traffic] lane="+lane+" state=no_owned_writer");
     }
 
     synchronized Writer writerFor(VehicleState owner) {
@@ -212,6 +226,8 @@ final class VsChannel extends Thread {
     void serve(Socket sock, Epoch accepted) {
         out.log("VS" + lane + " connection opened");
         int logged = 0;
+        Epoch attached=null;
+        LaneTraffic traffic=out.telemetryEnabled()?new LaneTraffic():null;
         try {
             byte[] keys = readKeys();
             if (keys == null) {
@@ -225,6 +241,7 @@ final class VsChannel extends Thread {
             InputStream in = sock.getInputStream();
             OutputStream os = sock.getOutputStream();
             Writer w = new Writer(sock, os, cipher);
+            w.traffic=traffic;
             Epoch expected = awaitEpoch(accepted);
             if (expected == null) { out.log("VS" + lane + " no matching projection epoch; closed"); return; }
             final VehicleState owner;
@@ -235,6 +252,7 @@ final class VsChannel extends Thread {
                     if (owner == null || current != sock || !epochCurrent(expected)) return;
                     writer = w;
                     writerOwner = owner;
+                    attached=expected;
                 }
             }
             byte[] sealed = new byte[64 * 1024];
@@ -244,6 +262,7 @@ final class VsChannel extends Thread {
                 if (have == sealed.length) sealed = java.util.Arrays.copyOf(sealed, sealed.length * 2);
                 int n = in.read(sealed, have, sealed.length - have);
                 if (n < 0) break;
+                if(traffic!=null)traffic.receivedBytes(n,System.nanoTime()/1000000L);
                 have += n;
                 int used = cipher.open(sealed, have, plain);
                 if (used < 0) {
@@ -267,6 +286,7 @@ final class VsChannel extends Thread {
                     synchronized (state) {
                         if (!ownsConnection(owner,state[0],sock,current)) return;
                     }
+                    if(traffic!=null)traffic.receivedMessage();
                     if (kind == SYNC) w.send(pack(REPLY, 0, token, new byte[0]));
                     if (logged++ < MAX_LOGGED) out.log("VS" + lane + " " + tag(kind) + "/" + tag(type) + " " + body.length + " B");
                     if (kind != REPLY) deliverOwned(owner,owner.handle(lane, body));
@@ -279,6 +299,7 @@ final class VsChannel extends Thread {
         } catch (Throwable t) {
             out.log("VS" + lane + " connection ended: " + t);
         } finally {
+            if(attached!=null&&traffic!=null)out.owned(attached,"[vsp-traffic] lane="+lane+" state=closed "+traffic.summary(System.nanoTime()/1000000L));
             synchronized (this) {
                 if (writer != null && writer.sock == sock) { writer = null; writerOwner = null; }
                 if (current == sock) current = null;
