@@ -17,6 +17,10 @@ final class NcpuDiagnostics implements VsChannel.Log {
     private final SessionLogPolicy policy=new SessionLogPolicy(EnumSet.of(Category.CLIMATE,Category.RADIO,Category.SXM,Category.AUDIO,Category.THEMES,Category.AIRPLAY));
     private final ArrayDeque<Entry> pre=new ArrayDeque<Entry>();
     private long generation=-1,sequence,reported,unknown;
+    private long startedWall=-1,previousEndedWall=-1;
+    private long endingMono=-1,endingWall=-1;
+    private String endingReason;
+    private ScheduledExecutorService timer;
     private static final class Entry {
         final DiagnosticEvent event;
         final long wall,mono,seq;
@@ -27,13 +31,30 @@ final class NcpuDiagnostics implements VsChannel.Log {
         boolean on=mod.enabled()&&mod.settingBoolean("diagnostic_logging",false);
         writer=on?new SessionLogWriter(new File(dir,"ncpu-session-logs"),new SessionUsbExport(new SessionUsbDestination())):null;
         if(writer!=null){
-            ScheduledExecutorService timer=Executors.newSingleThreadScheduledExecutor(new ThreadFactory(){
+            timer=Executors.newSingleThreadScheduledExecutor(new ThreadFactory(){
                 public Thread newThread(Runnable r){Thread t=new Thread(r,"ncpu-diagnostic-health");t.setDaemon(true);return t;}
             });
             timer.scheduleWithFixedDelay(new Runnable(){public void run(){try{idle();}catch(RuntimeException ignored){}}},30,30,TimeUnit.SECONDS);
         }
     }
     private boolean enabled(){return writer!=null&&mod.enabled()&&mod.settingBoolean("diagnostic_logging",false);}
+    boolean captureEnabled(){return enabled();}
+    void startNative(){if(enabled())new NativeDiagnosticCapture(this).start();}
+
+    synchronized void nativeObservation(NativeDiagnosticLine event){
+        if(!enabled()||event.wall<=previousEndedWall)return;
+        long now=System.currentTimeMillis(),mono=SystemClock.elapsedRealtime();
+        // Original logcat wall time; elapsed time is an estimate based on arrival anchor.
+        long age=now-event.wall;
+        if(age<0||age>120000||mono<age)return;
+        DiagnosticEvent decoded=new DiagnosticEvent(Category.THEMES,Level.INFO,event.message);
+        Entry e=new Entry(decoded,event.wall,mono-age,++sequence);
+        if(generation<0){
+            if(pre.size()>=PRE_LIMIT)pre.removeFirst();
+            pre.addLast(e);
+        }else if(event.wall>=startedWall-120000 && (endingWall<0||event.wall<=endingWall+2000))
+            write(generation,e,event.wall<startedWall?"native_pre_session_estimated":"native_wall_estimated");
+    }
     private String metadata(long wall,long mono,boolean established){
         return "package=nyx-carplay-ultra; version=1.0.0; firmware=260507; report_kind="+(established?"session":"startup_only")
             +"; session_established="+established+"; wall_anchor_ms="+wall+"; monotonic_anchor_ms="+mono
@@ -46,19 +67,30 @@ final class NcpuDiagnostics implements VsChannel.Log {
         if(!enabled()||generation==g)return;
         if(generation>=0)finish("superseded without finalization");
         long mono=SystemClock.elapsedRealtime(),wall=System.currentTimeMillis();
-        policy.reset();generation=g;
+        policy.reset();generation=g;startedWall=wall;
         writer.start(g,metadata(wall,mono,true));
         while(!pre.isEmpty()){Entry e=pre.removeFirst();if(mono>=e.mono&&mono-e.mono<=PRE_AGE)write(g,e,"pre_session_observation");}
         reported=sequence;
         lifecycle("DiPO session start observed");
     }
+    synchronized void endObserved(String reason){
+        if(generation<0||endingMono>=0)return;
+        lifecycle("DiPO finalization observed; teardown window opened");
+        endingMono=SystemClock.elapsedRealtime();endingWall=System.currentTimeMillis();endingReason=reason;
+        final long g=generation;
+        timer.schedule(new Runnable(){public void run(){
+            synchronized(NcpuDiagnostics.this){if(generation==g&&endingMono>=0)finish(endingReason);}
+        }},2,TimeUnit.SECONDS);
+    }
     synchronized void finish(String reason){
         if(generation<0)return;
+        long now=System.currentTimeMillis();
         if(writer!=null){
-            lifecycle("DiPO session close observed");
-            writer.finish(generation,reason+"; unclassified_events="+unknown,policy.suppressed());
+            writer.record(generation,Level.INFO,Category.CORE,"DiPO report closed; mono_ms="+SystemClock.elapsedRealtime());
+            writer.finishAt(generation,(endingReason==null?reason:endingReason)+"; unclassified_events="+unknown,policy.suppressed(),endingWall<0?now:endingWall);
         }
-        generation=-1;unknown=0;policy.reset();pre.clear();reported=sequence;
+        previousEndedWall=now;generation=-1;endingMono=endingWall=-1;endingReason=null;
+        unknown=0;policy.reset();pre.clear();reported=sequence;
     }
     synchronized void lifecycle(String text){
         // Only constant call-site messages; not native payloads or exception strings.
@@ -73,7 +105,11 @@ final class NcpuDiagnostics implements VsChannel.Log {
     }
     private void record(DiagnosticEvent event){
         Entry e=new Entry(event,System.currentTimeMillis(),SystemClock.elapsedRealtime(),++sequence);
-        if(generation>=0)write(generation,e,"observed");
+        if(generation>=0){
+            if(endingMono<0)write(generation,e,"observed");
+            else if(event.message.contains("connection ended")||event.message.contains("connection closed")||event.message.contains("closed"))
+                write(generation,e,"teardown_observation");
+        }
         else{
             if(pre.size()>=PRE_LIMIT)pre.removeFirst();
             pre.addLast(e);

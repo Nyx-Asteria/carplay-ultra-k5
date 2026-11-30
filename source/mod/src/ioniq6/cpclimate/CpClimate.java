@@ -121,6 +121,8 @@ public final class CpClimate extends ModEntry {
         final NcpuDiagnostics diagnostic=new NcpuDiagnostics(m,dir);
         diagnostics=diagnostic;
         diagnostic.lifecycle("verified DiPO startup");
+        writeFlag(dir,"cpc-diagnostic",diagnostic.captureEnabled(),"native diagnostic capture");
+        diagnostic.startNative();
         {
             // RC7 sidebar pairing on the RC5 core; no new theme features.
             UltraProfile profile = UltraProfile.select(targetVerified, m.enabled(),
@@ -302,7 +304,7 @@ public final class CpClimate extends ModEntry {
                 VsChannel.publishEpoch(sessionGeneration,false);
                 if (media != null) media.ended(p.thisObject);
                 VideoMessages.stopEngine("session finalized");
-                diagnostic.finish("DiPO finalization callback; initiating cause unknown");
+                diagnostic.endObserved("DiPO finalization callback; initiating cause unknown");
                 m.log("[session] finalized");
             }
         };
