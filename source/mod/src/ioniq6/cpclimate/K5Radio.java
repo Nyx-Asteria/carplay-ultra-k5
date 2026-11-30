@@ -52,6 +52,12 @@ final class K5Radio {
                     if(!SxmCatalogBridge.enabled(mod)||!CpClimate.sessionActive)return;
                     long g=CpClimate.sessionGeneration,at=i.getLongExtra("received",-1),now=android.os.SystemClock.elapsedRealtime();
                     if(at<CpClimate.sessionStartedElapsed||at>now||now-at>2000)return;
+                    if(i.hasExtra("artId")){
+                        int id=i.getIntExtra("artId",-1);
+                        if(sxmSelected()&&sxmLive.artwork(g,id,sxmCatalog.row(g,id),i.getByteArrayExtra("artwork"),at,now))
+                            log.log("[radio-sxm] current channel artwork accepted");
+                        return;
+                    }
                     if(i.hasExtra("liveId")){
                         if(sxmSelected())sxmLive.receive(g,i.getIntExtra("liveId",-1),i.getIntExtra("liveService",-1),
                                 i.getStringExtra("liveName"),i.getStringExtra("liveTitle"),i.getStringExtra("liveArtist"),at,now);

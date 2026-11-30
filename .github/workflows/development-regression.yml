@@ -94,6 +94,8 @@ jobs:
           java -cp "out/tests:$CP" ioniq6.cpclimate.FmMetadataTest
           javac --release 8 -cp "$CP" -d out/tests source/tests/SxmCatalogTest.java
           java -cp "out/tests:$CP" ioniq6.cpclimate.SxmCatalogTest
+          javac --release 8 -cp "$CP" -d out/tests source/tests/SxmArtworkTest.java
+          java -cp "out/tests:$CP" ioniq6.cpclimate.SxmArtworkTest
           javac --release 8 -cp "$CP" -d out/tests source/tests/BoseCenterpointTest.java
           java -cp "out/tests:$CP" ioniq6.cpclimate.BoseCenterpointTest
           javac --release 8 -cp "$CP" -d out/tests source/tests/SessionLogPolicyTest.java source/tests/SessionLogWriterTest.java source/tests/SessionUsbExportTest.java source/tests/DiagnosticEventTest.java
