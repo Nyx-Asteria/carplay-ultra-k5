@@ -43,8 +43,10 @@ final class NcpuDiagnostics implements VsChannel.Log {
     @Override public synchronized void owned(VsChannel.Epoch owner,String message){
         if(!enabled()||owner==null||owner.generation!=generation||!owner.active)return;
         if(endingMono>=0 && !message.contains("state=closed"))return;
-        Category category=message.startsWith("[vsp-traffic]")?Category.CORE:Category.AUDIO;
-        Entry e=new Entry(new DiagnosticEvent(category,Level.INFO,message),
+        Category category=message.startsWith("[projection-audio]")?Category.AUDIO:Category.CORE;
+        Level level=message.equals("[projection-lifecycle] screen timeout observed")
+                ||message.startsWith("[projection-lifecycle] decode_failure raw=")?Level.WARN:Level.INFO;
+        Entry e=new Entry(new DiagnosticEvent(category,level,message),
                 System.currentTimeMillis(),SystemClock.elapsedRealtime(),++sequence);
         write(generation,e,endingMono>=0?"owned_teardown":"owned_observation");
     }
