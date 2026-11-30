@@ -1,0 +1,19 @@
+# NCPU 1.0 roadmap — owner-approved scope
+Target 2022 Kia K5 EX USA DL322 Gen5W_M, Android 4.4.2 ARMv7, 1920x720, firmware 260507, HMG-API RC10/Nemesis 1.17.1. 260903 future evidence-only. Public release 1.0.0 only after vehicle acceptance; commit-identified internal artifacts, no RC train. Minor family branches 1.0, 1.1, etc.
+
+| Workstream | Weight | Acceptance |
+|---|---:|---|
+| Source audit | 10% | Provenance and per-subsystem decision |
+| Repository/NWP integration | 10% | New ID safe migration, verified API v2 and single serializer |
+| Projection/Ultra Sidebars | 20% | Fresh and existing pairing, Classic fallback, reconnect, native apps, Siri, virtual cluster |
+| Climate/vehicle | 15% | RC5 known-good behavior, driver/passenger seats and temps, physical feedback, vehicle shortcuts |
+| Independent volume | 10% | Classic, Ultra no sidebars, full Ultra; native UI outside CarPlay, safe fallback |
+| Radio/audio/Bose | 20% | Preserve tuning/seek/source switch, restore FM metadata, discovery, correct SXM ID mapping/metadata, HD and Bose |
+| Settings/logging/research | 10% | Eight proposed toggles, bounded single-switch logging/export, provenance of deferred work |
+| Final regression/package | 5% | Exact companion pins, native ownership, signed package, migration and rollback, test report |
+
+Owner correction: RC5-era behavior was preferred; later radio and SXM source switching worked relatively well. Manual tune/seek never really regressed; FM metadata regressed, channel discovery incomplete, SXM channel mismatch and absent metadata; HD/Bose incomplete. Retain newest effective subsystem code selectively. Do not claim RC5 release notes prove every feature on vehicle.
+
+Theme feature freeze: sidebars and known-good negotiation are release priorities; no new wallpaper/theme functionality in 1.0.0. Research permitted outside production. FileTransfer relocates from WCP to NCPU research, default inactive, no unknown capabilities. AirPlay final implementation insufficiently tested, preserve for isolated internal tests with Park interlock. Shared INFO ownership future 1.1 coordination; PPS standalone must remain independent.
+
+Release gate: exact NWP contract, no overlapping recipes, all advertised controls validated or withheld, Classic fallback, projection/reconnect, PPS/STBT, diagnostics USB export, privacy, signature and migration. No publication on this checkpoint. Maintain permanent author UUID d515981b-afc8-8230-ae0f-62d32de366bc. 

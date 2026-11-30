@@ -1,0 +1,14 @@
+# Settings audit — approved direction, implementation pending
+
+| Proposed setting | Proposed default | Policy |
+|---|---|---|
+| K5 Vehicle Integration | On | Climate and native vehicle services |
+| CarPlay Volume Panel | On | Independent of Ultra/Sidebars; attempt independence of vehicle integration. Fail open to OEM if feedback unavailable |
+| FM / HD Radio Discovery | Off | Catalog and subchannel discovery only; normal FM tune/seek remain |
+| SiriusXM Integration | Off | Native entitled radio, catalog, mapping and metadata; no full-band tuning scan |
+| CarPlay Ultra | On | Consolidated known-good profile |
+| Ultra Sidebars | On | Themed display negotiation, dependent on Ultra |
+| UI Synchronization | Provisional | Preserve validated existing behavior only; default chosen after vehicle tests, no new theme features |
+| Diagnostic Logging | Off | Single toggle for bounded asynchronous recording, USB export, startup, interrupted recovery, integrity; ordinary errors remain |
+
+RC5 suppress_stock_volume preference is the historical behavior reference. Keep its safe foreground/connected/feedback-ready checks; do not consume stock keys. Disabled volume option should be defined precisely before implementation (OEM default vs both overlays). RC6 hardcodes suppression. Remove emergency seat arbitration and feedback switches only after a proven replacement. Retire forced theme and speculative feature toggles. Preserve latest parked video for internal test, no decision to ship. No manifest change yet. New IDs and legacy preference migration need explicit test; avoid enabling previously disabled experiments.
