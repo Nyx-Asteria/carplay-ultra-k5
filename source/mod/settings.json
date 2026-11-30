@@ -80,6 +80,14 @@
       "title": "SiriusXM Integration (experimental)",
       "description": "Enable candidate SiriusXM source, explicit source and known-channel selection, OEM catalog and current-channel metadata. No automatic tuning or subscription/lock changes. Displayed channel numbers remain unverified. Restart required.",
       "apply": "restart"
+    },
+    {
+      "key": "diagnostic_logging",
+      "type": "toggle",
+      "default": false,
+      "title": "Diagnostic Logging",
+      "description": "Record bounded session and startup diagnostics locally and automatically export finalized reports to USB. No raw protocol bodies. Restart required.",
+      "apply": "restart"
     }
   ]
 }
