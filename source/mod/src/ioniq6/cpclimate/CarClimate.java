@@ -169,7 +169,11 @@ final class CarClimate extends Thread implements VehicleState.Car {
     @Override
     public void phoneWrote(VehicleState owner, Map<Long, Object> written, Map<Long, Object> now) {
         if (!SessionCommandQueue.current(owner, state)) return;
-        List<ClimateMap.Command> list = ClimateMap.commands(written, now, unit);
+        int requestedUnit=unit;
+        if ((written.containsKey(ClimateMap.DRIVER_TARGET) || written.containsKey(ClimateMap.PASSENGER_TARGET))
+                && requestedUnit!=ClimateMap.CELSIUS && requestedUnit!=ClimateMap.FAHRENHEIT)
+            out.log("[climate-command] temperature withheld: OEM unit unavailable");
+        List<ClimateMap.Command> list = ClimateMap.commands(written, now, requestedUnit);
         for (Map.Entry<Long,Object> e : written.entrySet()) {
             long iid = e.getKey();
             if (iid == ClimateMap.DRIVER_SEAT_LEVEL || iid == ClimateMap.DRIVER_SEAT_ON
@@ -218,7 +222,7 @@ final class CarClimate extends Thread implements VehicleState.Car {
                             long dispatched=android.os.SystemClock.elapsedRealtime();
                             int side=command.a==ClimateMap.SET_DRIVER_SEAT ? 0 : 1;
                             int before=side==0 ? lastDriverRaw : lastPassengerRaw;
-                            if (send(command)) {
+                            if (send(command,batch.owner)) {
                                 out.log("CAR sent " + command);
                                 if (SessionCommandQueue.current(batch.owner,state)) {
                                     if (command.kind==ClimateMap.SEAT)
@@ -260,7 +264,7 @@ final class CarClimate extends Thread implements VehicleState.Car {
     }
 
     /** sends a command; false if nothing needed sending */
-    boolean send(ClimateMap.Command c) throws Exception {
+    boolean send(ClimateMap.Command c,VehicleState owner) throws Exception {
         if (!allowed(c)) { out.log("CAR test switch withheld " + c); return false; }
         if (c.kind == ClimateMap.REAR) return pressRear(c.a);
         if (c.kind == ClimateMap.AMBIENT) return writeAmbient(c.a, c.b, c.c);
@@ -272,6 +276,12 @@ final class CarClimate extends Thread implements VehicleState.Car {
         if (code < 0) throw new IllegalStateException("this firmware has no such call");
         IBinder b = service(c.kind == ClimateMap.SEAT ? USM : DATC);
         if (b == null) throw new IllegalStateException("no service");
+        if (ClimateMap.commandTemperatureUnit(c)!=0
+                && !ClimateMap.temperatureUnitMatches(c,temperatureUnit(b))) {
+            out.log("[climate-command] temperature withheld: OEM unit changed or unavailable");
+            return false;
+        }
+        if (!SessionCommandQueue.current(owner,state)) return false;
         Parcel data = Parcel.obtain(), reply = Parcel.obtain();
         try {
             data.writeInterfaceToken(c.kind == ClimateMap.SEAT ? USM_IFACE : DATC_IFACE);
@@ -378,6 +388,7 @@ final class CarClimate extends Thread implements VehicleState.Car {
                 failures = 0;
             } catch (Throwable t) {
                 datc = null;
+                unit = -1;
                 if (failures++ < 5) out.log("CAR read failed: " + t);
             }
         }
@@ -410,6 +421,7 @@ final class CarClimate extends Thread implements VehicleState.Car {
         if (txGetStatus < 0) return null;   // no climate status call on this firmware: nothing to show
         if (datc == null || !datc.isBinderAlive()) {
             temps = null;
+            unit = -1;
             datc = service(DATC);
             if (datc == null) return null;
             if (datcListenerOk && txRegisterDatc >= 0) register(datc);
@@ -473,9 +485,9 @@ final class CarClimate extends Thread implements VehicleState.Car {
         Parcel data = Parcel.obtain(), reply = Parcel.obtain();
         try {
             data.writeInterfaceToken(DATC_IFACE);
-            datc.transact(txDriverOnly, data, reply, 0);
+            if (!datc.transact(txDriverOnly, data, reply, 0)) return -1;
             reply.readException();
-            return reply.readInt();
+            return reply.dataAvail()>=4 ? reply.readInt() : -1;
         } catch (Throwable t) {
             return -1;
         } finally {
@@ -485,13 +497,19 @@ final class CarClimate extends Thread implements VehicleState.Car {
     }
 
     int temperatureUnit() throws Exception {
-        if (txUnit < 0) return -1;
+        return temperatureUnit(datc);
+    }
+
+    int temperatureUnit(IBinder service) throws Exception {
+        if (txUnit < 0 || service == null) return -1;
         Parcel data = Parcel.obtain(), reply = Parcel.obtain();
         try {
             data.writeInterfaceToken(DATC_IFACE);
-            datc.transact(txUnit, data, reply, 0);
+            if (!service.transact(txUnit, data, reply, 0)) return -1;
             reply.readException();
-            return reply.readInt();
+            if (reply.dataAvail()<4) return -1;
+            int actual=reply.readInt();
+            return actual==ClimateMap.CELSIUS || actual==ClimateMap.FAHRENHEIT ? actual : -1;
         } finally {
             data.recycle();
             reply.recycle();
@@ -503,8 +521,9 @@ final class CarClimate extends Thread implements VehicleState.Car {
         try {
             data.writeInterfaceToken(DATC_IFACE);
             data.writeInt(flag);
-            datc.transact(txGetStatus, data, reply, 0);
+            if (!datc.transact(txGetStatus, data, reply, 0)) throw new IllegalStateException("DATC status rejected");
             reply.readException();
+            if (reply.dataAvail()<4) throw new IllegalStateException("DATC status missing");
             return reply.readFloat();
         } finally {
             data.recycle();
@@ -553,7 +572,7 @@ final class CarClimate extends Thread implements VehicleState.Car {
             data.writeInterfaceToken(BCM_IFACE);
             if (!b.transact(code, data, reply, 0)) return -1;
             reply.readException();
-            return reply.readInt();
+            return reply.dataAvail()>=4 ? reply.readInt() : -1;
         } catch (Throwable t) {
             return -1;
         } finally {

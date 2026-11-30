@@ -176,6 +176,25 @@ public class ClimateMapTest {
                 check("batched heating side " + side + " level " + level,
                         cs.size() == 1 && cs.get(0).a == code && cs.get(0).b == level + 5);
             }
+            // Explicit off must win over a retained positive level in the same request.
+            for(long level=1;level<=3;level++) {
+                Map<Long,Object> retained=new java.util.LinkedHashMap<Long,Object>();
+                retained.put(hl,level);retained.put(ho,false);
+                List<ClimateMap.Command> cmds=ClimateMap.commands(retained,retained,2);
+                check("retained heat level with off side "+side+" level "+level,cmds.size()==1&&cmds.get(0).a==code&&cmds.get(0).b==2);
+                retained.clear();retained.put(vl,level);retained.put(vo,false);
+                cmds=ClimateMap.commands(retained,retained,2);
+                check("retained ventilation with off side "+side+" level "+level,cmds.size()==1&&cmds.get(0).a==code&&cmds.get(0).b==2);
+                retained.put(hl,level);retained.put(ho,false);
+                cmds=ClimateMap.commands(retained,retained,2);
+                check("both explicit off side "+side,cmds.size()==1&&cmds.get(0).a==code&&cmds.get(0).b==2);
+                retained.put(vo,true);
+                cmds=ClimateMap.commands(retained,retained,2);
+                check("retained heat off cannot block fan activation "+side,cmds.size()==1&&cmds.get(0).a==code&&cmds.get(0).b==level+2);
+                retained.put(vo,false);retained.put(ho,true);
+                cmds=ClimateMap.commands(retained,retained,2);
+                check("retained fan off cannot block heat activation "+side,cmds.size()==1&&cmds.get(0).a==code&&cmds.get(0).b==level+5);
+            }
             Map<Long,Object> batch = new java.util.LinkedHashMap<Long,Object>();
             batch.put(hl, 2L); batch.put(vl, 2L);
             check("ambiguous dual activation ignored " + side, ClimateMap.commands(batch, batch, 2).isEmpty());
@@ -209,6 +228,18 @@ public class ClimateMapTest {
         check("driver LO and HI clamp to 62 and 90", cmds(one(ClimateMap.DRIVER_TARGET, 16.0), now).equals("[vr(2, 62, 2)]")
                 && cmds(one(ClimateMap.DRIVER_TARGET, 32.5), now).equals("[vr(2, 90, 2)]"));
         check("passenger 73 °F by the stock screen's call (raw 17)", cmds(one(ClimateMap.PASSENGER_TARGET, 23.0), now).equals("[front(31, 17)]"));
+        for(long iid:new long[]{ClimateMap.DRIVER_TARGET,ClimateMap.PASSENGER_TARGET}) {
+            check("unknown unit rejects temperature "+iid,ClimateMap.commands(one(iid,23.0),now,-1).isEmpty());
+            check("NaN rejects temperature "+iid,ClimateMap.commands(one(iid,Double.NaN),now,2).isEmpty());
+            check("infinity rejects temperature "+iid,ClimateMap.commands(one(iid,Double.POSITIVE_INFINITY),now,1).isEmpty());
+            for(int unit:new int[]{1,2}) {
+                ClimateMap.Command command=ClimateMap.commands(one(iid,23.0),now,unit).get(0);
+                check("unit gate "+iid+" "+unit,ClimateMap.temperatureUnitMatches(command,unit)
+                        && !ClimateMap.temperatureUnitMatches(command,3-unit)
+                        && !ClimateMap.temperatureUnitMatches(command,-1));
+            }
+        }
+        check("unit unavailable does not block fan",ClimateMap.commands(one(ClimateMap.FAN_LEVEL,3L),now,-1).size()==1);
         check("recirculation 1, fresh 2", cmds(one(ClimateMap.RECIRCULATION, true), now).equals("[vr(11, 1, 0)]")
                 && cmds(one(ClimateMap.RECIRCULATION, false), now).equals("[vr(11, 2, 0)]"));
         check("SYNC on 2, off 1", cmds(one(ClimateMap.ZONES_SYNCED, true), now).equals("[vr(22, 2, 0)]")
