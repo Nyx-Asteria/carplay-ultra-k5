@@ -46,15 +46,23 @@
       "type": "toggle",
       "default": true,
       "title": "CarPlay Ultra",
-      "description": "Enable theme identity, session start, virtual display, DBX and extended Ultra capabilities. Restart required.",
+      "description": "Enable the consolidated Ultra profile, virtual cluster and receiver version 950.7.1. Restart required.",
+      "apply": "restart"
+    },
+    {
+      "key": "ultra_sidebars",
+      "type": "toggle",
+      "default": true,
+      "title": "Ultra Sidebars",
+      "description": "Enable shared theme identity, early StartSession and themed display IDs. Requires CarPlay Ultra and a compatible wireless provider.",
       "apply": "restart"
     },
     {
       "key": "ultra_ui_sync",
       "type": "toggle",
-      "default": true,
-      "title": "Ultra themes and UI synchronization",
-      "description": "Enable layout, palette and wallpaper synchronization when CarPlay Ultra is enabled. Restart required.",
+      "default": false,
+      "title": "UI Synchronization",
+      "description": "Enable existing layout and appearance synchronization. Requires Ultra Sidebars. No new themes or wallpapers.",
       "apply": "restart"
     },
     {

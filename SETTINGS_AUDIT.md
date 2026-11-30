@@ -8,7 +8,9 @@
 | SiriusXM Integration | Off | Native entitled radio, catalog, mapping and metadata; no full-band tuning scan |
 | CarPlay Ultra | On | Consolidated known-good profile |
 | Ultra Sidebars | On | Themed display negotiation, dependent on Ultra |
-| UI Synchronization | Provisional | Preserve validated existing behavior only; default chosen after vehicle tests, no new theme features |
+| UI Synchronization | Off | Preserve validated existing behavior only; default off consistent with RC7; revisit after vehicle tests, no new theme features |
 | Diagnostic Logging | Off | Single toggle for bounded asynchronous recording, USB export, startup, interrupted recovery, integrity; ordinary errors remain |
 
 RC5 suppress_stock_volume preference is the historical behavior reference. Keep its safe foreground/connected/feedback-ready checks; do not consume stock keys. Disabled volume option should be defined precisely before implementation (OEM default vs both overlays). RC6 hardcodes suppression. Remove emergency seat arbitration and feedback switches only after a proven replacement. Retire forced theme and speculative feature toggles. Preserve latest parked video for internal test, no decision to ship. No manifest change yet. New IDs and legacy preference migration need explicit test; avoid enabling previously disabled experiments.
+
+Cycle 2 implemented Ultra Sidebars and UI Sync gate/default on the historical settings file; other settings are intentionally not yet migrated. Native flags are cleared when disabled; legacy experimental UI Sync/area flags are withheld. No new theme behavior.

@@ -67,6 +67,8 @@ jobs:
           java -cp "out/tests:$CP" ioniq6.cpclimate.ParkedStateTest
           javac --release 8 -cp "$CP" -d out/tests source/tests/ClimateMapTest.java
           java -cp "out/tests:$CP" ioniq6.cpclimate.ClimateMapTest
+          javac --release 8 -cp "$CP" -d out/tests source/tests/UltraProfileTest.java
+          java -cp "out/tests:$CP" ioniq6.cpclimate.UltraProfileTest
           javac --release 8 -cp "$CP" -d out/tests source/tests/VolumePanelPolicyTest.java
           java -cp "out/tests:$CP" ioniq6.cpclimate.VolumePanelPolicyTest
           python3 - <<'PY'
