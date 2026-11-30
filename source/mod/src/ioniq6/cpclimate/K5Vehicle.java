@@ -104,6 +104,12 @@ final class K5Vehicle extends Thread implements VehiclePage.Listener {
         while (!isInterrupted()) {
             try {
                 if ((enabled() || comfort.enabled()) && CpClimate.sessionActive) {
+                    VehicleState current;
+                    synchronized (state) { current = state[0]; }
+                    if (!SessionCommandQueue.current(current,state)) {
+                        Thread.sleep(1000);
+                        continue;
+                    }
                     Map<String,Object> fresh = new LinkedHashMap<String,Object>();
                     if (enabled()) {
                     double u = read("com.hkmc.micom.usm", CarApi.USM, unit, false, false);
@@ -128,9 +134,7 @@ final class K5Vehicle extends Thread implements VehiclePage.Listener {
                     if (radio.available()) fresh.put("radio.status", radio.diagnosticStatus());
                     Map<Long,Object> changed = page.update(fresh);
                     if (enabled() && radio.available()) changed.putAll(radio.refreshFm());
-                    VehicleState current;
-                    synchronized (state) { current = state[0]; }
-                    if (current != null && VsChannel.epochCurrent(current.connectionEpoch) && !changed.isEmpty())
+                    if (SessionCommandQueue.current(current,state) && !changed.isEmpty())
                         lanes[1].deliverOwned(current,current.fromCar(changed));
                 }
                 if (!CpClimate.sessionActive) adjustments.clear();

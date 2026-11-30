@@ -16,3 +16,5 @@ RC5 suppress_stock_volume preference is the historical behavior reference. Keep 
 Cycle 2 implemented Ultra Sidebars and UI Sync gate/default on the historical settings file; other settings are intentionally not yet migrated. Native flags are cleared when disabled; legacy experimental UI Sync/area flags are withheld. No new theme behavior.
 
 Cycle 5: CarPlay Volume Panel uses legacy suppress_stock_volume key, default on, restart required. Off disables volume backend and advertised audio accessory, not merely OEM popup suppression. With vehicle disabled, candidate schema retains only mapped audio and read-only Ultra variant if required. Classic phone acceptance remains a release gate. Follow-up native strict dynamic-schema requirement implemented; CI pending.
+
+Cycle 8: FM / HD Radio Discovery default off implemented as fm_discovery. Reads OEM cached BSM and observed frequencies only, no active scan, HD subchannels pending. Independent of volume, ordinary FM tuning and seek. SiriusXM toggle remains schema-only until full integration is restored.

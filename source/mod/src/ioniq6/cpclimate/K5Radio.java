@@ -33,6 +33,31 @@ final class K5Radio {
     private final RadioActivationTrace activationTrace=new RadioActivationTrace();
     private void activationLog(String event){if(event!=null)log.log("[radio-source] "+event);}
     private Object fmTuner, fmAudio;
+    private final FmCatalog catalog=new FmCatalog();
+    private String lastCatalogStatus="";
+    private void catalogStatus(String status){
+        if(!status.equals(lastCatalogStatus)){lastCatalogStatus=status;log.log("[radio-catalog] "+status);}
+    }
+
+    /** DL322 OEM cached BSM list, not a request to start a BSM scan. */
+    private java.util.Set<Long> readFmCache(Object tuner)throws Exception{
+        Object raw=Class.forName(RADIO_IFACE).getMethod("getRadioAllBsmFreqList").invoke(tuner);
+        if(!(raw instanceof java.util.List))throw new IllegalStateException("FM cache type");
+        java.util.List<?> entries=(java.util.List<?>)raw;
+        if(entries.size()>4096)throw new IllegalStateException("FM cache oversized");
+        Class<?> type=Class.forName("com.hkmc.media.RadioAllBsmFreqInfo");
+        java.lang.reflect.Field freq=type.getDeclaredField("mBsmFreq");
+        java.lang.reflect.Field valid=type.getDeclaredField("mIsBsmValidStaton");
+        if(freq.getType()!=int.class||valid.getType()!=boolean.class)throw new IllegalStateException("FM cache fields");
+        freq.setAccessible(true);valid.setAccessible(true);
+        java.util.Set<Long> result=new java.util.TreeSet<Long>();
+        for(Object item:entries)if(type.isInstance(item)&&valid.getBoolean(item)){
+            long khz=fmKhz(freq.getInt(item));
+            if(FmCatalog.valid(khz))result.add(khz);
+        }
+        catalogStatus("OEM cached entries="+entries.size()+" valid="+result.size());
+        return result;
+    }
     private static final String RADIO_IFACE = "com.hkmc.media.IRadioService";
 
     /** North American OEM FM values are in 10 kHz units. Reject unknown/out-of-band readings. */
@@ -52,12 +77,15 @@ final class K5Radio {
         java.util.Map<Long,Object> values = new java.util.LinkedHashMap<Long,Object>();
         values.put(4115L, true);
         values.put(4116L, "");
+        values.put(4118L,java.util.Collections.emptyList());
         values.put(4354L, "");
         values.put(4355L, "");
         values.put(4359L, 0L);
         values.put(4117L, ClimateMap.BLANK);
         final long generation=CpClimate.sessionGeneration;
-        if (!probeActive(generation)) { fmActive = false; fmGeneration=-1; return values; }
+        final boolean discovery=mod.settingBoolean("fm_discovery",false);
+        catalog.prepare(generation,discovery);
+        if (!probeActive(generation)) { fmActive = false; fmGeneration=-1; catalog.reset(-1); return values; }
         try {
             if (!"7c99638e39c369c45fab9c485b103cf0".equals(ModContext.md5("/system/framework/automotive.odex"))) { fmActive = false; return values; }
             if (fmTuner == null) fmTuner = service(serviceName("RADIO_SERVICE"), RADIO_IFACE);
@@ -80,6 +108,16 @@ final class K5Radio {
             // The command path still checks active source ownership before tuning.
             values.put(4115L, !(fmTuner != null && fmAudio != null && khz > 0));
             values.put(4116L, fmActive ? Long.toString(khz) : "");
+            if(discovery){
+                if(fmActive)catalog.observe(khz,null);
+                if(fmTuner!=null&&catalog.shouldPoll(android.os.SystemClock.elapsedRealtime())){
+                    try{
+                        java.util.Set<Long> result=readFmCache(fmTuner);
+                        if(probeActive(generation))catalog.update(result);
+                    }catch(Throwable e){catalogStatus("OEM cache unavailable: "+e.getClass().getSimpleName());}
+                }
+                if(probeActive(generation))values.put(4118L,catalog.items());
+            }
         } catch (Throwable t) {
             fmActive = false; fmGeneration=-1; fmTuner = null; fmAudio = null;
             activationLog(activationTrace.sample(generation,tuneRequest.get(),-1,-1,android.os.SystemClock.elapsedRealtime()));
@@ -112,7 +150,7 @@ final class K5Radio {
                 && readInt(audio,CarAudio.IFACE,"getCurStreamType")==38;
     }
     private boolean validFm(long khz) {
-        return khz>=87900 && khz<=107900 && (khz-87900)%200==0;
+        return FmCatalog.valid(khz);
     }
 
     synchronized void cancelPendingTune() {

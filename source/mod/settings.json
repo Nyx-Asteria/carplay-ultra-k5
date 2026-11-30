@@ -66,6 +66,14 @@
       "apply": "restart"
     },
     {
+      "key": "fm_discovery",
+      "type": "toggle",
+      "default": false,
+      "title": "FM / HD Radio Discovery",
+      "description": "Show OEM cached FM stations and stations observed during this session. Does not start a scan or tune automatically. HD subchannel discovery is not yet implemented.",
+      "apply": "restart"
+    },
+    {
       "key": "sxm_schema_test",
       "type": "toggle",
       "default": false,
