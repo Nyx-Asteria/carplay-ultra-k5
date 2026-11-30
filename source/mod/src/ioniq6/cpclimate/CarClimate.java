@@ -71,7 +71,9 @@ final class CarClimate extends Thread implements VehicleState.Car {
     final VsChannel[] lanes;
     final VsChannel.Log out;
     private IBinder datc;
-    private final Temperatures temps = new Temperatures();
+    private Temperatures temps;
+    private final SeatCommandTrace seatTrace = new SeatCommandTrace();
+    private final PassengerTempTrace passengerTrace = new PassengerTempTrace();
     private int failures;
     private volatile int unit = -1;
     private final SessionCommandQueue<ClimateMap.Command> commands = new SessionCommandQueue<ClimateMap.Command>(32,64);
@@ -126,8 +128,8 @@ final class CarClimate extends Thread implements VehicleState.Car {
 
     /** DATCService's temperature callback (synchronous: every call is answered at once) */
     static final class Temperatures extends Binder {
-        volatile float driverC = Float.NaN, passengerC = Float.NaN, passengerF = Float.NaN;
-        volatile int driverState = -1, passengerState = -1;
+        volatile ClimateMap.TemperatureSample sample;
+        final Binder token = new Binder();
 
         @Override
         protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
@@ -145,11 +147,8 @@ final class CarClimate extends Thread implements VehicleState.Car {
                     float pc = data.readFloat();
                     int ps = data.readInt();
                     float pf = data.readFloat();
-                    driverC = dc;
-                    passengerF = pf;
-                    driverState = ds;
-                    passengerC = pc;
-                    passengerState = ps;
+                    sample = new ClimateMap.TemperatureSample(dc,ds,pc,pf,ps,
+                            android.os.SystemClock.elapsedRealtime());
                 }
             } catch (Throwable t) {
                 // a callback we can't read: keep the last values
@@ -215,7 +214,19 @@ final class CarClimate extends Thread implements VehicleState.Car {
                             break;
                         }
                         try {
-                            if (send(command)) out.log("CAR sent " + command);
+                            long generation=batch.owner.connectionEpoch.generation;
+                            long dispatched=android.os.SystemClock.elapsedRealtime();
+                            int side=command.a==ClimateMap.SET_DRIVER_SEAT ? 0 : 1;
+                            int before=side==0 ? lastDriverRaw : lastPassengerRaw;
+                            if (send(command)) {
+                                out.log("CAR sent " + command);
+                                if (SessionCommandQueue.current(batch.owner,state)) {
+                                    if (command.kind==ClimateMap.SEAT)
+                                        out.log(seatTrace.accepted(side,command.b,before,generation,android.os.SystemClock.elapsedRealtime()));
+                                    if (command.kind==ClimateMap.FRONT && (command.a==ClimateMap.FRONT_PASSENGER_C || command.a==ClimateMap.FRONT_PASSENGER_F))
+                                        out.log(passengerTrace.accepted(command.a==ClimateMap.FRONT_PASSENGER_C,command.b,generation,dispatched));
+                                }
+                            }
                         } catch (Throwable t) {
                             out.log("CAR " + command + " failed: " + t);
                         }
@@ -346,8 +357,16 @@ final class CarClimate extends Thread implements VehicleState.Car {
                 VehicleState vs;
                 synchronized (state) { vs = state[0]; }
                 if (vs == null || !(lanes[0].isOpen() || lanes[1].isOpen())) continue;
+                long readStarted=android.os.SystemClock.elapsedRealtime();
                 ClimateMap.Reading r = read();
-                if (r == null) continue;
+                if (r == null || !SessionCommandQueue.current(vs,state)) continue;
+                long generation=vs.connectionEpoch.generation;
+                long now=android.os.SystemClock.elapsedRealtime();
+                logSeatObservation(seatTrace.observeSample(0,r.driverSeat,generation,readStarted,now));
+                logSeatObservation(seatTrace.observeSample(1,r.passengerSeat,generation,readStarted,now));
+                String temperatureResult=passengerTrace.observe(r.temperatureSample==null?null:r.temperatureSample.passenger,
+                        r.passengerRaw,r.unit,r.sync,generation,now);
+                if (temperatureResult!=null) out.log(temperatureResult);
                 Map<Long, Object> values = ClimateMap.toCarPlay(r);
                 String seen = values.toString();
                 if (!seen.equals(last)) {
@@ -380,11 +399,17 @@ final class CarClimate extends Thread implements VehicleState.Car {
                 .append(", BCM listener ").append(bcmListenerOk ? "verified" : "differs, not registered").toString();
     }
 
-    private int lastDriverRaw = Integer.MIN_VALUE, lastPassengerRaw = Integer.MIN_VALUE;
+    private volatile int lastDriverRaw = Integer.MIN_VALUE, lastPassengerRaw = Integer.MIN_VALUE;
+
+    private void logSeatObservation(SeatCommandTrace.Observation observation) {
+        if (observation!=null) out.log(observation.text);
+        // Do not issue speculative retries or extra hardware writes on timeout.
+    }
 
     ClimateMap.Reading read() throws Exception {
         if (txGetStatus < 0) return null;   // no climate status call on this firmware: nothing to show
-        if (datc == null) {
+        if (datc == null || !datc.isBinderAlive()) {
+            temps = null;
             datc = service(DATC);
             if (datc == null) return null;
             if (datcListenerOk && txRegisterDatc >= 0) register(datc);
@@ -402,11 +427,7 @@ final class CarClimate extends Thread implements VehicleState.Car {
         r.sync = status(F_SYNC);
         r.unit = unit = temperatureUnit();
         r.driverOnly = driverOnly();
-        r.driverC = temps.driverC;
-        r.driverState = temps.driverState;
-        r.passengerC = temps.passengerC;
-        r.passengerF = temps.passengerF;
-        r.passengerState = temps.passengerState;
+        r.applyTemperatureSample(temps==null?null:temps.sample);
         // Same OEM feedback path as HMG-API Hub/Comfort: BCM, not USM.
         IBinder seatBody = service(BCM);
         if (seatBody != null) {
@@ -429,13 +450,15 @@ final class CarClimate extends Thread implements VehicleState.Car {
     }
 
     void register(IBinder b) {
+        Temperatures listener=new Temperatures();
         Parcel data = Parcel.obtain(), reply = Parcel.obtain();
         try {
             data.writeInterfaceToken(DATC_IFACE);
-            data.writeStrongBinder(temps);
-            data.writeStrongBinder(new Binder());
-            b.transact(txRegisterDatc, data, reply, 0);
+            data.writeStrongBinder(listener);
+            data.writeStrongBinder(listener.token);
+            if (!b.transact(txRegisterDatc, data, reply, 0)) throw new IllegalStateException("DATC listener registration rejected");
             reply.readException();
+            temps=listener;
             out.log("CAR temperature listener registered");
         } catch (Throwable t) {
             out.log("CAR temperature listener not registered: " + t);
