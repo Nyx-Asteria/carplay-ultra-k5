@@ -307,10 +307,23 @@ int main(void) {
             CHECK("existing areas and secondary display untouched",g(ds->v[0],"viewAreas")==areas&&ds->v[1]==second);
             CHECK("scaling-only no vehicle schema, panels, features or alternate display",si->n==1&&!g(si,"vehicleStateProtocolInfo")&&!g(si,"displayPanels"));
             Dict *reply=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
-            cpc_setup_hook(si,reply);
-            CHECK("scaling-only SETUP unchanged and stream refused",reply->n==0&&cpc_stream_hook(0,si,reply,130)==0&&cpc_stream_hook(0,si,reply,111)==0);
-            m_release(reply);m_release(si);
+            Dict *request=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+            Arr *offers=(Arr *)m_new_arr(0,0,&cb_arr);
+            Str *vsp=str("vehicleStateProtocol");m_append(offers,vsp);m_release(vsp);
+            Str *fk=str("features");m_set(request,fk,offers);m_release(fk);m_release(offers);
+            cpc_setup_hook(request,reply);
+            CHECK("scaling-only refuses even explicit VSP offer",reply->n==0&&cpc_stream_hook(0,si,reply,130)==0&&cpc_stream_hook(0,si,reply,111)==0);
+            m_release(request);m_release(reply);m_release(si);
             CHECK("scaling-only no leak",live==0);
+        }
+        const char *invalid_modes[]={"0\n","9\n","2junk","1",""};
+        for(unsigned i=0;i<sizeof invalid_modes/sizeof invalid_modes[0];i++){
+            FILE *f=fopen(DIR "cpc-runtime","w");fputs(invalid_modes[i],f);fclose(f);
+            Dict *empty=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+            cpc_info_hook(empty);
+            CHECK("stock or malformed mode does not add schema",empty->n==0);
+            CHECK("stock or malformed mode refuses stream",cpc_stream_hook(0,empty,empty,130)==0);
+            m_release(empty);
         }
         remove(DIR "cpc-size");remove(DIR "cpc-runtime");
     }

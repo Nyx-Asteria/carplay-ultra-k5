@@ -29,3 +29,5 @@ Cycle 15: eight-setting stable boundary implemented; old AirPlay/iAP/HID activat
 Cycle 15 follow-up: six FileTransfer helpers and six original tests preserved under research/filetransfer, outside production module, with original WCP blob IDs and GPL provenance. No runtime activation, no unknown stream admission. Future integration only on evidence; no 1.0 release dependency.
 
 Cycle 16: owner-approved PPS ownership resolution, scaling-only native mode when NCPU enabled with vehicle/volume/Ultra disabled. No VSP or alternate displays; diagnostic-only observations supported. Explicit mode snapshot and strict scale parser; standalone PPS when NCPU disabled after restart. Runtime phone and scaling acceptance still required.
+
+Cycle 16 follow-up: CI pins frozen NWP 4fff2f4 and PPS b8bffca; actual API/ownership tests and manifest contracts, no companion changes. Require physical combined/standalone testing at 50/75/100%, restart transitions and diagnostic-only mode. Incompatible NCPU preflight or patch failure still means explicit disable/restart for standalone PPS.
