@@ -1,137 +1,36 @@
-<div align="center">
-
-# CarPlay Ultra-Lite K5
+# Nyx CarPlay Ultra
 
 **Your Kia. Your CarPlay.**
 
-An integrated CarPlay Ultra-style experience for the Kia K5 Gen5W_M, powered by HMG-API.
+Independent Kia K5 Gen5W_M CarPlay Ultra integration built on HMG-API, SafariForest's CarPlay Ultra-Lite and LIVI.
 
-[![Development](https://img.shields.io/badge/development-RC5-f59e0b?style=flat-square)](#development)
-[![HMG-API](https://img.shields.io/badge/HMG--API-1.1.0--rc.8%2B-2563eb?style=flat-square)](https://github.com/Open-HMG/HMG-API)
-[![Platform](https://img.shields.io/badge/platform-K5_Gen5W__M-64748b?style=flat-square)](#compatibility)
-[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-22c55e?style=flat-square)](LICENSE)
+**1.0.0 development — not a published or installable stable release.** Reconstruction uses the historical RC5 foundation and selectively recovers verified later subsystem changes. CI does not establish vehicle compatibility.
 
-[Features](#features) · [Compatibility](#compatibility) · [Installation](#installation) · [Settings](#settings) · [Development](#development) · [Credits](#credits)
-
-</div>
-
----
-
-An independent K5 port of [SafariForest's CarPlay Ultra-Lite](https://github.com/SafariForest/carplay-ultra-lite-gen5w). Native vehicle controls, Ultra-style appearance and parked video are integrated into CarPlay without adding EV routing or changing the physical instrument cluster.
-
-> **Development status:** RC5 is in preparation. Features described below reflect the development branch, not a claim of verified hardware operation or an already published RC5 package.
-
-## Features
-
-### Climate & comfort
-
-| Feature | Implementation |
-| --- | --- |
-| Front climate | Temperature, airflow, fan and defrost integration |
-| Heated seats | Independent driver/passenger off, low, medium and high |
-| Ventilated seats | Independent driver/passenger off, low, medium and high; explicit SeatFan schema |
-| Seat command arbitration | Coalesces level and power writes into one OEM command per physical seat |
-| Feedback | BCM state mapping and raw diagnostics; OEM USM commands |
-| Heated steering wheel | Explicit on/off commands with BCM feedback |
-| Comfort thresholds | Optional separate Comfort package |
-| Vehicle information | Odometer and vehicle shortcuts; fuel range remains unresolved |
-
-Driver heating and wheel heating have been reported working; passenger heat and both ventilation controls are revised for RC5 and require vehicle validation.
-
-### Ultra appearance & projection
-
-- Consolidated CarPlay Ultra and theme/UI synchronization options.
-- Theme identity and session-start contribution through the companion wireless provider.
-- Metadata-derived layout and palette validation, persisted selection and phone-managed center layout.
-- Midnight virtual-cluster default; native center wallpaper selection remains unresolved.
-- Optional [Phone Projection Scaling](https://github.com/Nyx-Asteria/Phone-Projection-Scaling) integration: CPUL hosts CarPlay scaling, PPS independently handles Android Auto scaling. No competing CarPlay native patches.
-- Firmware-gated stock volume popup suppression and optional stock media popup suppression.
-
-### Native FM radio
-
-- Native CarPlay FM source selection, frequency tuning, seeking and frequency feedback.
-- North American 200 kHz tuning grid with source ownership checks.
-- Bounded asynchronous source activation and cancellation.
-- Unsupported European DAB service omitted; stock radio shortcut and read-only diagnostic collector retained.
-
-FM requires vehicle validation. RDS, HD metadata and station-list population remain incomplete. SiriusXM is deferred; its experimental schema is disabled by default.
-
-### Parked AirPlay video
-
-- CarPlay-native video using the iPhone proxy and ExoPlayer.
-- Corrected redirect/range handling, playback intent retention and first-frame black shutter.
-- Explicit HLS MIME hints, reduced startup buffering, preferred H.264 and 720p adaptive video with fallback.
-- LIVI-compatible playback-status fields and scalar timing support alongside the existing response.
-- Fresh Park feedback and active CarPlay session required; video is disabled by default, local audio separately opt-in.
-
-Playback remains experimental. Independent AirPlay mirroring and YouTube discovery are future work, not features of this build. See [standalone AirPlay integration](docs/standalone-airplay-integration.md).
-
-## Compatibility
+## Scope and compatibility
 
 | Item | Target |
-| --- | --- |
-| Vehicle | 2022 Kia K5 US |
-| Platform | Gen5W_M |
-| Firmware | `DL322.USA.0000.V015.012.260507` |
-| Android | 4.4.2 / API 19 |
-| Display | 1920 × 720 |
-| Framework | HMG-API 1.1.0-rc.8 or later |
-| Phone | iOS 26 or later for Ultra features |
+|---|---|
+| Vehicle | 2022 Kia K5 EX, DL322 USA, Gen5W_M |
+| Firmware | DL322.USA.0000.V015.012.260507 |
+| Android / display | 4.4.2 (API 19), 1920 × 720 |
+| Framework | HMG-API 1.1.0; Nemesis 1.17.1 target |
+| Package | nyx-carplay-ultra |
+| Required companion | [Nyx Wireless Projection](https://github.com/Nyx-Asteria/hmgapi-wireless-cp-aa), 1.0 family |
 
-Exact firmware fingerprints gate activation. Other cars and firmware are unsupported.
+Exact firmware fingerprints gate activation. Other firmware/vehicles are not supported by this reconstruction. Historical RC packages remain historical, not interchangeable with NCPU. Do not install internal development artifacts on the vehicle.
 
-## Installation
+## Development priorities
 
-Download a published package from [Releases](https://github.com/Nyx-Asteria/carplay-ultra-lite-gen5w/releases). Preserve a rollback copy of working wireless projection and back up settings first.
+- Restore stable Ultra/Classic negotiation and Ultra Sidebars; virtual cluster for negotiation only, no new theme/wallpaper features in 1.0.
+- Independent CarPlay Volume Panel with OEM presentation outside CarPlay and fail-open feedback policy.
+- Climate, seats, heated steering wheel, vehicle information, radio FM/HD/SXM and Bose integration: reconstruction and vehicle verification in progress.
+- Bounded session diagnostics and USB export; P1 projection loss investigation.
+- PPS 1.0.1 coordinates INFO ownership; Standalone TBT remains separate and NWP owns wireless transport and original API v2 StartSession.
+- Parked AirPlay is experimental, not a stable feature claim.
 
-The planned development bundle includes:
+See [roadmap](ROADMAP.md), [settings audit](SETTINGS_AUDIT.md), [handoff](HANDOFF.md), [projection-loss investigation](docs/projection-loss-investigation.md), and [CI](.github/workflows/development-regression.yml). No public RC train; stable release requires signed exact-source artifacts, paired companion validation and parked vehicle acceptance.
 
-| Package | Role |
-| --- | --- |
-| CPUL K5 | Vehicle integration and Ultra |
-| [Wireless CP/AA fork](https://github.com/Nyx-Asteria/hmgapi-wireless-cp-aa) | Wireless projection and Ultra identity/session-start |
-| [Phone Projection Scaling](https://github.com/Nyx-Asteria/Phone-Projection-Scaling) | Optional relative projection scaling |
-| [Comfort fork](https://github.com/Nyx-Asteria/hmgapi-comfort) | Optional comfort thresholds |
-| Compatibility check | Firmware and environment checks |
-| Firmware collector | Allowlisted diagnostic export |
-
-The next bundle is configured to use one permanent author identity. Older test-signed packages may need removal before installing packages signed with the permanent key. Do not install competing identity patches. Test wireless reconnect and rollback while parked.
-
-## Settings
-
-Restart after changing settings. Explicit saved selections are retained.
-
-| Setting | Default |
-| --- | --- |
-| K5 vehicle integration | On |
-| Suppress stock volume popup | On |
-| Suppress stock media popup | Off |
-| CarPlay Ultra | On |
-| Ultra themes and UI synchronization | On |
-| Parked AirPlay video | Off |
-| AirPlay video audio | Off |
-| SiriusXM schema experiment | Off |
-
-Ultra theme synchronization depends on Ultra. PPS owns the scaling preference; CPUL consumes it when active. Disable CPUL itself to use PPS's standalone CarPlay native patch. If all individual CPUL features are disabled while the mod remains enabled, scaling is withheld rather than risking competing patches.
-
-## Development
-
-| Milestone | Status |
-| --- | --- |
-| RC4 | Previous test release; [testing notes](docs/rc4-testing.md) |
-| RC5 | Climate, FM, themes, AirPlay, PPS and signing integration; pending final build and vehicle validation |
-| RC6 / future | SiriusXM, standalone AirPlay, broader app compatibility |
-| Non-blocking backlog | Wireless CP/AA debloating, center wallpaper default, advanced radio metadata |
-
-[Development regression](.github/workflows/development-regression.yml) compiles the main module and video engine and runs climate, Park, volume policy and UI synchronization checks without publishing. [Release bundle](.github/workflows/release-bundle.yml) builds six packages and verifies author signatures before publishing a non-draft prerelease.
-
-Read [development notes](docs/next-development.md), [radio diagnostics](docs/k5-radio.md) and [integration details](docs/integration.md) for technical background. Host tests do not establish vehicle functionality.
-
-## Technical details
-
-CPUL owns the CarPlayCore vehicle-state integration; Wireless owns iAP2 identification. Theme tuple: `44C9FA31EC:985:19.0`. Package ID: `carplay-ultra-lite-k5`.
-
-The firmware collector exports allowlisted OEM binaries for interface analysis. Keep proprietary firmware private. No physical cluster customization or custom K5 model is shipped.
+StartSession event-driven redesign is deferred to 1.1.0, first tested in matched internal 1.1.0-StS-log builds; the existing 1.0 consumer retains the historical optional request. No API v3.
 
 ## Credits
 

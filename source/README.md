@@ -64,7 +64,7 @@ HMG-API's `mkmemrecipe.py` then turns the difference into a memory recipe, so th
 | `0xaf10` | `POST /command` | answers the phone's video commands with 200 and passes them to Java (UDP 127.0.0.1:7136); a sender loop takes Java's answers (UDP 7137) and posts them to the phone with the stream's id |
 
 `vehicleStateProtocolInfo` comes from `files/cpc-vspi.bplist`, which the Java side writes for the settings in use.
-The LIVI copy embedded in the recipe is the fallback. The phone builds its car (seats, zones, picture) from this
+Historical upstream behavior used the embedded LIVI description as a fallback. NCPU production requires the dynamic schema and does not use that fallback. The phone builds its car (seats, zones, picture) from this
 description in `/info`, not from the vehicle state stream. That is why a wrong or stale description shows
 Apple's placeholder instead of the car.
 

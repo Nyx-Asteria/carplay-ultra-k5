@@ -43,8 +43,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Open-HMG/HMG-API
-          ref: daa083717f07565ba16dc8a4d26291b7d68d3bf4
+          ref: 03e6f251f9abb61b140ee46b4a29876ebd1de541
           path: .hmgapi
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Nyx-Asteria/hmgapi-wireless-cp-aa
+          ref: d0e47ba64e6efe633eeebf691135b214fd77aab4
+          path: .nwp
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -67,6 +73,9 @@ jobs:
           java -cp "out/tests:$CP" ioniq6.cpclimate.ParkedStateTest
           javac --release 8 -cp "$CP" -d out/tests source/tests/ClimateMapTest.java
           java -cp "out/tests:$CP" ioniq6.cpclimate.ClimateMapTest
+          NWP_SRC=.nwp/nyx-wireless-projection/src/hmgapi/mods/wireless
+          javac --release 8 -cp "$CP" -d out/tests "$NWP_SRC/api/CarPlayIdentification.java" "$NWP_SRC/IdentityRegistry.java" source/tests/NwpIdentityContractTest.java
+          java -cp "out/tests:$CP" ioniq6.cpclimate.NwpIdentityContractTest
           javac --release 8 -cp "$CP" -d out/tests source/tests/UltraProfileTest.java
           java -cp "out/tests:$CP" ioniq6.cpclimate.UltraProfileTest
           javac --release 8 -cp "$CP" -d out/tests source/tests/SessionPairTest.java source/tests/VehicleDeliveryOwnershipTest.java
