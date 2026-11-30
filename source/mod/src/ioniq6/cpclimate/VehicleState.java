@@ -76,6 +76,10 @@ final class VehicleState {
     private final OpackCodec.Raw accessories;
     static volatile VehiclePage vehiclePage;
     static volatile boolean climateEnabled = true;
+    static volatile boolean volumeEnabled = true;
+    private final boolean reduced;
+    private final boolean volumeOnly;
+    private final Set<Long> advertised = new HashSet<Long>();
     interface Controls { void pressed(String name, Object value); }
     static volatile Controls mediaControls;
 
@@ -623,6 +627,8 @@ final class VehicleState {
     @SuppressWarnings("unchecked")
     VehicleState(VsChannel.Log out) {
         this.out = out;
+        volumeOnly = !climateEnabled;
+        reduced = volumeOnly || !volumeEnabled;
         Map<Object, Object> initial = (Map<Object, Object>) OpackCodec.decode(VsData.bytes(VsData.VALUES));
         for (Map.Entry<Object, Object> e : initial.entrySet()) values.put(OpackCodec.asLong(e.getKey()), e.getValue());
         for (int iid : VsData.WRITABLE) writable.add((long) iid);
@@ -720,28 +726,23 @@ final class VehicleState {
             if (installed != null) { acc = installed; out.log("[vehicle] page schema installed"); }
             else out.log("[vehicle] automaker accessory missing");
         }
-        if (!climateEnabled) {
-            Object decoded = OpackCodec.decode(acc);
-            if (decoded instanceof List) {
-                java.util.Iterator<?> it = ((List<?>) decoded).iterator();
-                while (it.hasNext()) {
-                    Object obj = it.next();
-                    if (!(obj instanceof Map)) continue;
-                    Long id = OpackCodec.asLong(((Map<?,?>) obj).get("iid"));
-                    if (id == null || (id != 512L && id != 1024L)) continue;
-                    Object services = ((Map<?,?>) obj).get("services");
-                    if (services instanceof List) for (Object svc : (List<?>) services) {
-                        Object chars = ((Map<?,?>) svc).get("characteristics");
-                        if (chars instanceof List) for (Object c : (List<?>) chars) {
-                            Long iid = OpackCodec.asLong(((Map<?,?>) c).get("iid"));
-                            if (iid != null) { values.remove(iid); writable.remove(iid); shared.remove(iid); names.remove(iid); }
-                        }
-                    }
-                    it.remove();
-                }
-                acc = OpackCodec.encode(decoded);
+        if (reduced) {
+            VolumeSchema.Result filtered=VolumeSchema.select(acc, !volumeOnly, volumeEnabled,
+                    variant != null && !variant.isEmpty());
+            acc=filtered.bytes;
+            advertised.addAll(filtered.characteristics);
+            values.keySet().retainAll(advertised);
+            writable.retainAll(advertised);
+            shared.retainAll(advertised);
+            names.keySet().retainAll(advertised);
+            notifiers.keySet().retainAll(advertised);
+            controls.keySet().retainAll(advertised);
+            if (volumeOnly) {
+                controls.clear();
+                // Do not present LIVI's simulated starting levels as real samples.
+                for (long iid : VolumeSchema.LIVE_VALUES) values.remove(iid);
             }
-            out.log("[climate] disabled; climate and seat accessories omitted");
+            out.log("[schema] reduced profile vehicle=" + !volumeOnly + " volume=" + volumeEnabled);
         }
         byte[] versioned = withVersions(VsData.bytes(VsData.ACCESSORIES), acc);
         if (versioned != null) {
@@ -850,7 +851,7 @@ final class VehicleState {
             List<Object> iids = list(given);
             answers.add(new Out(lane, wrap(follow(iids, transaction))));
             // the version line's logo (VERSION_LINE + 5) needs an image archive, which M3 has none of
-            if (hasIid(iids, historySlot(0) + 1)) answers.addAll(historyUpdate());
+            if (!volumeOnly && hasIid(iids, historySlot(0) + 1)) answers.addAll(historyUpdate());
             if (hasIid(iids, TEMPORARY_ZONE + 1)) out.log("VS phone is ready for notifications (not shown by M3)");
         } else if ("readRequest".equals(command)) {
             answers.add(new Out(lane, wrap(read(list(given), transaction))));
@@ -895,6 +896,7 @@ final class VehicleState {
         Map<Object, Object> blanked = new LinkedHashMap<Object, Object>();
         long now = System.currentTimeMillis();
         for (Map.Entry<Long, Object> e : reported.entrySet()) {
+            if (reduced && !advertised.contains(e.getKey())) continue;
             Long since = heldSince.get(e.getKey());
             if (since != null) {
                 // the wheel heater's indicator follows a press only after ~5.5 s: its stale reading is held longer
@@ -940,7 +942,7 @@ final class VehicleState {
         for (Object o : iids) {
             Long iid = OpackCodec.asLong(o);
             if (iid == null) continue;
-            followed.add(iid);
+            if (!reduced || advertised.contains(iid)) followed.add(iid);
             if (values.containsKey(iid)) held.put(iid, values.get(iid));
             else missing.put(iid, NO_VALUE);
             if (names.containsKey(iid)) named.add(names.get(iid));
@@ -1011,7 +1013,7 @@ final class VehicleState {
         }
         Car c = car;
         if (c == null) {
-            settle(written, changed);
+            if (!volumeOnly) settle(written, changed);
         } else {
             // a real car: it does what LIVI's rules do itself, and the reader shows the result
             Map<Long, Object> sent = new LinkedHashMap<Long, Object>();
@@ -1178,6 +1180,7 @@ final class VehicleState {
     }
 
     private void carSets(long iid, Object v, Map<Object, Object> changed) {
+        if (reduced && !advertised.contains(iid)) return;
         if (values.containsKey(iid) && same(values.get(iid), v)) return;
         if (names.containsKey(iid)) out.log("VS car set " + names.get(iid) + " to " + shown(v));
         values.put(iid, v);

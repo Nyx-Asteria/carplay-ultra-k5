@@ -51,7 +51,7 @@ public final class CpClimate extends ModEntry {
                 m.settingBoolean("ultra_theme", true), m.settingBoolean("ultra_sidebars", true))
                 && theme.available(m);
         m.log("[theme] boot preflight=" + themePreflight);
-        if (targetVerified && m.settingBoolean("k5_integration", true)) VolumePanel.zygote(m);
+        if (targetVerified && VolumePanel.requested(m)) VolumePanel.zygote(m);
     }
 
     private static String property(String key) {
@@ -114,7 +114,8 @@ public final class CpClimate extends ModEntry {
         m.log("[climate] startup target=" + targetVerified + " enabled=" + m.settingBoolean("k5_integration", true));
         if (!targetVerified) return;
         boolean climate = m.settingBoolean("k5_integration", true);
-        boolean any = climate || m.settingBoolean("parked_video", false) || m.settingBoolean("ultra_theme", true);
+        boolean volume = VolumePanel.requested(m);
+        boolean any = climate || volume || m.settingBoolean("parked_video", false) || m.settingBoolean("ultra_theme", true);
         if (!any) { m.log("[runtime] all CPUL features off; disable CPUL itself to use standalone PPS CarPlay scaling"); return; }
         mod = m;
         File dir = app.context != null ? app.context.getFilesDir() : new File("/data/data/" + DIPO + "/files");
@@ -183,6 +184,7 @@ public final class CpClimate extends ModEntry {
             // the extra seat and wheel controls (off): rear seat heat, front seat ventilation, steering wheel heater
             VehicleState.extras = ClimateMap.extras = climate;
             VehicleState.climateEnabled = climate;
+            VehicleState.volumeEnabled = volume;
             // A: ventilation as separate SeatFan services; B: as the seats' own cooling levels, plus a rear zone
             // the driver card has room for three buttons: AUTO, vent position, seat (2026-11-10: more were drawn on top
             // of each other). The wheel heater and the per-seat power are off unless turned on.
@@ -211,12 +213,12 @@ public final class CpClimate extends ModEntry {
             for (VsChannel ch : lanes) ch.start();
             if (car != null) car.start();
             if (vehicle != null) vehicle.start();
-            if (m.settingBoolean("k5_integration", true)) {
+            if (volume) {
                 CarAudio audio = new CarAudio(state, lanes, log, m);
                 CarAudio.instance = audio;
                 audio.listen(app.context);
                 audio.start();
-            } else m.log("[audio] volume link disabled");
+            } else { CarAudio.instance = null; m.log("[audio] CarPlay volume panel disabled"); }
             if (m.settingBoolean("k5_integration", true)) {
                 final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
                 media = new CarPlayMedia(new CarPlayMedia.Later() {
