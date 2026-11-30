@@ -327,14 +327,41 @@ static void copy_entry(CF key, CF value, void *into) { set((CF)into, key, value)
 #define STATUS_BAR_BOTTOM 1   /* LIVI DockPosition::Bottom */
 
 /* d's physical size key scaled by 100/pct */
-static void scale_physical(CF to, CF d, CF key, int pct) {
+static int scaled_physical(CF d, CF key, int pct) {
     int err = 0;
     long long mm = FN(T_CFDictionaryGetInt64, long long (*)(CF, CF, int *))(d, key, &err);
-    if (err || mm <= 0 || mm > 10000) return;
+    if (err || mm <= 0 || mm > 10000) return 0;
     /* (mm * 100 + pct / 2) / pct, rounded, without a divide (none on this core, no libgcc here) */
     unsigned rest = (unsigned)mm * 100 + (unsigned)pct / 2, q = 0;
     while (rest >= (unsigned)pct) { rest -= (unsigned)pct; q++; }
-    set_int(to, key, q);
+    return (int)q;
+}
+static void scale_physical(CF to, CF d, CF key, int pct) {
+    int q=scaled_physical(d,key,pct);
+    if(q) set_int(to,key,q);
+}
+
+/* Scaling-only adaptation follows PPS 1.0.1 native/scaling.c:
+ * copy first display, change only both valid physical dimensions. */
+static int scale_only(CF info,int pct) {
+    if(pct<50 || pct>=100 || !is(info,T_CFDictionaryGetTypeID)) return 0;
+    CF displays=get(info,&K_displays);
+    if(!is(displays,T_CFArrayGetTypeID)) return 0;
+    CFIndex n=count(displays);
+    if(n<1||n>64) return 0;
+    CF first=at(displays,0);
+    if(!is(first,T_CFDictionaryGetTypeID))return 0;
+    int w=scaled_physical(first,&K_widthPhysical,pct),h=scaled_physical(first,&K_heightPhysical,pct);
+    if(!w||!h)return 0;
+    CF out=new_array(),copy=new_dict();
+    if(!out||!copy){if(out)release(out);if(copy)release(copy);return 0;}
+    FN(T_CFDictionaryApplyFunction, void (*)(CF, void (*)(CF, CF, void *), void *))(first,copy_entry,(void *)copy);
+    set_int(copy,&K_widthPhysical,w);
+    set_int(copy,&K_heightPhysical,h);
+    append(out,copy);release(copy);
+    for(CFIndex i=1;i<n;i++)append(out,at(displays,i));
+    put(info,&K_displays,out);
+    return 1;
 }
 
 /* info's displays again, the first with LIVI's viewArea (the whole screen, the dock at the
@@ -725,10 +752,29 @@ static int read_number(const char *path) {
     return digits ? v : -1;
 }
 
-/* the CarPlay size in %; 100 if not set */
+/* Explicit stable startup mode. Missing or malformed is stock in production.
+ * Host historical fixtures retain their full-mode default when no file exists. */
+static int runtime_mode(void){
+    char b[3];
+    long fd=sys_open_read(DIR "cpc-runtime");
+    if(fd<0){
+#ifdef CPC_HOST_TEST
+        return 2;
+#else
+        return 0;
+#endif
+    }
+    long n=sys_read(fd,b,sizeof b);sys_close(fd);
+    return n==2 && b[1]=='\n' && b[0]>='0' && b[0]<='2' ? b[0]-'0':0;
+}
+/* Match PPS scale range and strict file format. */
 static int size_percent(void) {
-    int pct = read_number(DIR "cpc-size");
-    return pct >= 50 && pct <= 100 ? pct : 100;
+    char b[5];
+    long fd=sys_open_read(DIR "cpc-size");
+    if(fd<0)return 100;
+    long n=sys_read(fd,b,sizeof b);sys_close(fd);
+    if((n!=2&&n!=3)||(n==3&&b[2]!='\n')||b[0]<'5'||b[0]>'9'||(b[1]!='0'&&b[1]!='5'))return 100;
+    return (b[0]-'0')*10+b[1]-'0';
 }
 
 /* the receiver version setting: 1 for LIVI's 950.7.1 in /info, else DiPO's own */
@@ -918,7 +964,15 @@ __attribute__((visibility("hidden"))) void cpc_info_hook(CF info) {
         LOG("cp-climate: /info left stock (test variant)\n");
         return;
     }
-    if (!info || get(info, &K_vspi)) return;
+    int runtime=runtime_mode();
+    if (!info || !runtime) return;
+    if(runtime==1){
+        int pct=size_percent(),applied=scale_only(info,pct);
+        if(read_number(DIR "cpc-diagnostic")==1)
+            LOG("cp-climate: NCPU SCALE requested=%d changed=%d\n",pct,applied);
+        return;
+    }
+    if(get(info,&K_vspi))return;
     CF vspi = load_schema();
     if (!vspi) return;
     int pct = size_percent(), edge = dock_edge(), newer = newer_version(), extras = display_extras();
@@ -948,7 +1002,7 @@ static void append_setup_feature(CF features, CF feature) {
 }
 
 __attribute__((visibility("hidden"))) void cpc_setup_hook(CF request, CF reply) {
-    if (!request || !reply) return;
+    if (!request || !reply || runtime_mode()!=2) return;
     CF offered = get(request, &K_features);
     int found = 0, alt = 0, areas = 0, sync = 0, iap = 0, video = 0, hevc = 0;
     if (is(offered, T_CFArrayGetTypeID)) {
@@ -1078,7 +1132,7 @@ static int alt_stream(CF reply) {
 static void video_sender_start(void *session);   /* below, with the video stage 3 code */
 
 __attribute__((visibility("hidden"))) int cpc_stream_hook(void *session, CF stream, CF reply, long type) {
-    if (!stream || !reply) return 0;
+    if (!stream || !reply || runtime_mode()!=2) return 0;
     if (type != STREAM_ALT_SCREEN && type != STREAM_DATA) return 0;
     if (!schema_available()) return 0;
     if (type == STREAM_ALT_SCREEN) return ultra_mode() ? alt_stream(reply) : 0;
@@ -1217,7 +1271,7 @@ static long save_body(const char *path, const unsigned char *body, unsigned long
 }
 
 __attribute__((visibility("hidden"))) int cpc_command_hook(CF type, CF plist, const unsigned char *req) {
-    if (!req || !(extra_features() & 1)) return 0;
+    if (!req || runtime_mode()!=2 || !(extra_features() & 1)) return 0;
     const unsigned char *body = *(const unsigned char *const *)(req + REQ_BODY_PTR);
     unsigned long len = *(const unsigned long *)(req + REQ_BODY_LEN);
     if (!body) len = 0;

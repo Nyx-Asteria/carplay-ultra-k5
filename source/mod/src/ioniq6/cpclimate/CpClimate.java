@@ -114,8 +114,8 @@ public final class CpClimate extends ModEntry {
         if (!targetVerified) return;
         boolean climate = m.settingBoolean("k5_integration", true);
         boolean volume = VolumePanel.requested(m);
-        boolean any = climate || volume || m.settingBoolean("ultra_theme", true);
-        if (!any) { m.log("[runtime] all CPUL features off; disable CPUL itself to use standalone PPS CarPlay scaling"); return; }
+        int runtime=StableRuntime.mode(targetVerified,m.enabled(),climate,volume,m.settingBoolean("ultra_theme",true));
+        if(runtime==StableRuntime.STOCK)return;
         mod = m;
         File dir = app.context != null ? app.context.getFilesDir() : new File("/data/data/" + DIPO + "/files");
         ClimateMap.loadSetpoints(new File(dir, "cpc-setpoints"));
@@ -124,12 +124,26 @@ public final class CpClimate extends ModEntry {
         diagnostic.lifecycle("verified DiPO startup");
         writeFlag(dir,"cpc-diagnostic",diagnostic.captureEnabled(),"native diagnostic capture");
         diagnostic.startNative();
-        if (!StableRuntime.clearExperimentalFlags(dir)) {
+        if (!StableRuntime.publishMode(dir,StableRuntime.STOCK)||!StableRuntime.clearExperimentalFlags(dir)) {
             diagnostic.lifecycle("stable startup blocked; obsolete experiment flags could not be cleared");
             m.log("[native] obsolete experiment flags could not be cleared; patch withheld");
             return;
         }
-        {
+        if(!writeDelegatedScale(dir,m)){
+            diagnostic.lifecycle("hosted scaling snapshot failed; patch withheld");
+            return;
+        }
+        if(runtime==StableRuntime.SCALE_ONLY){
+            // PPS defers INFO while this mod is enabled, even if every NCPU feature is off.
+            // No schema or vehicle listeners; native hooks pass everything except physical size through.
+            if(!StableRuntime.publishMode(dir,runtime)){
+                diagnostic.lifecycle("scaling-only mode publication failed; patch withheld");
+                return;
+            }
+            diagnostic.lifecycle("scaling-only INFO host; no vehicle or Ultra services");
+            m.nativePatch(app,"libCarPlayCore.so");
+            if(diagnostic.captureEnabled())new ProjectionObservation(app.context,diagnostic,new VsChannel[0]).start();
+        }else{
             // RC7 sidebar pairing on the RC5 core; no new theme features.
             UltraProfile profile = UltraProfile.select(targetVerified, m.enabled(),
                     m.settingBoolean("ultra_theme", true), m.settingBoolean("ultra_sidebars", true),
@@ -138,7 +152,6 @@ public final class CpClimate extends ModEntry {
             boolean uiSync = profile.sync;
             m.log("[theme] mode=" + profile.mode + " identityPreflight=" + themePreflight
                     + " uiSync=" + uiSync + " (provider native activation unverified)");
-            writeDelegatedScale(dir, m);
             writeDock(dir, "1");
             if (!profile.publish(dir)) {
                 m.log("[native] Ultra profile publication failed; patch withheld");
@@ -190,6 +203,10 @@ public final class CpClimate extends ModEntry {
                 VehicleState.vehiclePage = vehicle.page;
             } else { VehicleState.vehiclePage = null; m.log("[vehicle] page disabled or context unavailable"); }
             if (!writeVspi(dir, log)) { m.log("[native] dynamic schema unavailable; patch withheld"); return; }
+            if(!StableRuntime.publishMode(dir,runtime)){
+                diagnostic.lifecycle("full mode publication failed; patch withheld");
+                return;
+            }
             diagnostic.lifecycle("dynamic schema written; native recipe requested");
             m.nativePatch(app, "libCarPlayCore.so");
             m.log("[climate] profile=K5 front heat/vent -3..3, rear seats=false, ambient=false");
@@ -359,7 +376,7 @@ public final class CpClimate extends ModEntry {
 
     /** Only PPS owns scale settings; CPUL is the native execution host when both are on.
      * Read the public state at process startup, not a stale PPS private file. */
-    static void writeDelegatedScale(File dir, ModContext m) {
+    static boolean writeDelegatedScale(File dir, ModContext m) {
         int percent = 100;
         try {
             java.io.FileInputStream in = new java.io.FileInputStream("/data/hmgapi/public/state.json");
@@ -387,6 +404,7 @@ public final class CpClimate extends ModEntry {
             try { writer.write(percent + "\n"); } finally { writer.close(); }
             if (!tmp.renameTo(file)) throw new java.io.IOException("scale rename failed");
             m.log("[scaling] hosted scale " + percent + "% (PPS settings only)");
+            return true;
         } catch (Exception e) {
             tmp.delete();
             file.delete();
@@ -395,7 +413,8 @@ public final class CpClimate extends ModEntry {
                 FileWriter reset = new FileWriter(file);
                 try { reset.write("100\n"); } finally { reset.close(); }
             } catch (Exception ignored) {}
-            m.error("[scaling] cannot reset/write hosted scale; verify stock dimensions", e);
+            m.error("[scaling] cannot reset/write hosted scale; patch withheld", e);
+            return false;
         }
     }
 

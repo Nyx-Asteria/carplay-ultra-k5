@@ -286,6 +286,35 @@ int main(void) {
     m_release(info);
     CHECK("every object released (no leak, no double free)", live == 0);
 
+    printf("-- scaling-only INFO ownership with all NCPU features off\n");
+    {
+        FILE *mode=fopen(DIR "cpc-runtime","w");fputs("1\n",mode);fclose(mode);
+        for(int pct=50;pct<=100;pct+=5){
+            FILE *f=fopen(DIR "cpc-size","w");fprintf(f,"%d\n",pct);fclose(f);
+            Dict *si=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+            Arr *sd=(Arr *)m_new_arr(0,0,&cb_arr);
+            Dict *sm=display("main",1920,720,292,110),*second=display("second",800,480,100,60);
+            Arr *areas=(Arr *)m_new_arr(0,0,&cb_arr);
+            Str *ak=str("viewAreas");m_set(sm,ak,areas);m_release(ak);m_release(areas);
+            m_append(sd,sm);m_release(sm);m_append(sd,second);m_release(second);
+            Str *key=str("displays");m_set(si,key,sd);m_release(key);m_release(sd);
+            cpc_info_hook(si);
+            const Arr *ds=g(si,"displays");
+            CHECK("scaling-only physical size and untouched pixels",ds&&ds->n==2
+                &&n_of(g(ds->v[0],"widthPhysical"))==(292*100+pct/2)/pct
+                &&n_of(g(ds->v[0],"heightPhysical"))==(110*100+pct/2)/pct
+                &&n_of(g(ds->v[0],"widthPixels"))==1920);
+            CHECK("existing areas and secondary display untouched",g(ds->v[0],"viewAreas")==areas&&ds->v[1]==second);
+            CHECK("scaling-only no vehicle schema, panels, features or alternate display",si->n==1&&!g(si,"vehicleStateProtocolInfo")&&!g(si,"displayPanels"));
+            Dict *reply=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+            cpc_setup_hook(si,reply);
+            CHECK("scaling-only SETUP unchanged and stream refused",reply->n==0&&cpc_stream_hook(0,si,reply,130)==0&&cpc_stream_hook(0,si,reply,111)==0);
+            m_release(reply);m_release(si);
+            CHECK("scaling-only no leak",live==0);
+        }
+        remove(DIR "cpc-size");remove(DIR "cpc-runtime");
+    }
+
     printf("-- /info with a CarPlay size of 80 %%\n");
     {
         FILE *f = fopen(DIR "cpc-size", "w");

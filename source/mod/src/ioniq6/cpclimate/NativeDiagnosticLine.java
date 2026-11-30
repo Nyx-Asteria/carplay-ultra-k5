@@ -6,6 +6,7 @@ import java.util.*;
 final class NativeDiagnosticLine {
     private static final Pattern HEADER=Pattern.compile("^(\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{3})\\s+(\\d{1,10})\\s+\\d{1,10}\\s+[VDIWEF]\\s+TccCarPlay\\s*:\\s*(.{0,700})$");
     private static final Pattern INFO=Pattern.compile("cp-climate: NCPU INFO requested=([012]) applied=([012]) panels=(-?\\d{1,3}) scale=(\\d{1,3})");
+    private static final Pattern SCALE=Pattern.compile("cp-climate: NCPU SCALE requested=([0-9]{2,3}) changed=([01])");
     private static final Pattern SETUP=Pattern.compile("cp-climate: NCPU SETUP offered=(\\d{1,3}) enabled=(\\d{1,3}) count=(\\d{1,6})");
     private static final Pattern STREAM=Pattern.compile("cp-climate: (vehicle state|uiSync|iAP) stream ([0-3]) set up on port (\\d{1,5}) \\(reply (-?\\d{1,10})\\)");
     private static final Pattern CLUSTER=Pattern.compile("cp-climate: Ultra experiment: cluster screen stream set up on port (\\d{1,5}) \\(reply (-?\\d{1,10})\\)");
@@ -32,6 +33,8 @@ final class NativeDiagnosticLine {
     static String classify(String b){
         Matcher m=INFO.matcher(b);
         if(m.matches())return "[projection-theme] INFO display profile requested="+m.group(1)+" applied="+m.group(2)+" panels="+m.group(3)+" scale="+m.group(4);
+        m=SCALE.matcher(b);
+        if(m.matches())return "[projection-theme] scaling-only requested="+m.group(1)+" changed="+m.group(2);
         m=SETUP.matcher(b);
         if(m.matches()&&Integer.parseInt(m.group(1))<=127&&Integer.parseInt(m.group(2))<=127)
             return "[projection-theme] SETUP masks offered="+m.group(1)+" enabled="+m.group(2)+" count="+m.group(3);

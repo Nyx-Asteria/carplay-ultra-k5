@@ -27,3 +27,5 @@ Owner scope update (2026-11-30): remove Nemesis shortcut for 1.0.0; retain manif
 Cycle 15: eight-setting stable boundary implemented; old AirPlay/iAP/HID activation paths disabled, OEM media popup retained, old radio diagnostics button removed. Preserve research at RC12-final and 74ec1ec, no runtime AirPlay until isolated later testing. FileTransfer research relocation remains outstanding. Diagnostic-only all-features-off and PPS ownership audit still required.
 
 Cycle 15 follow-up: six FileTransfer helpers and six original tests preserved under research/filetransfer, outside production module, with original WCP blob IDs and GPL provenance. No runtime activation, no unknown stream admission. Future integration only on evidence; no 1.0 release dependency.
+
+Cycle 16: owner-approved PPS ownership resolution, scaling-only native mode when NCPU enabled with vehicle/volume/Ultra disabled. No VSP or alternate displays; diagnostic-only observations supported. Explicit mode snapshot and strict scale parser; standalone PPS when NCPU disabled after restart. Runtime phone and scaling acceptance still required.
