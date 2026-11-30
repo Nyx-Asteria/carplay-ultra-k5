@@ -869,6 +869,43 @@ int main(void) {
         remove(DIR "cpc-vspi.bplist");
         m_release(vi);
         CHECK("no leaks after the vspi file cases", live == 0);
+        FILE *strict=fopen(DIR "cpc-test-strict-schema","w");
+        if(strict){fputs("1\n",strict);fclose(strict);}
+        FILE *uf=fopen(DIR "cpc-ultra","w");
+        if(uf){fputs("2\n",uf);fclose(uf);}
+        vi=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+        cpc_info_hook(vi);
+        CHECK("strict missing schema: no INFO mutations",vi->n==0);
+        m_release(vi);
+        Dict *sr=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+        Dict *sp=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+        Arr *offered=(Arr *)m_new_arr(0,0,&cb_arr);
+        Str *vkey=str("features"),*offer=str("vehicleStateProtocol");
+        m_append(offered,offer);m_release(offer);
+        m_set(sr,vkey,offered);m_release(vkey);m_release(offered);
+        cpc_setup_hook(sr,sp);
+        CHECK("strict missing schema: SETUP reply unchanged",sp->n==0);
+        CHECK("strict missing schema: cluster stream refused",cpc_stream_hook(0,sr,sp,111)==0);
+        vf=fopen(DIR "cpc-vspi.bplist","wb");
+        if(vf){fwrite(vspi_file,1,vspi_len,vf);fclose(vf);}
+        vi=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+        cpc_info_hook(vi);
+        CHECK("strict malformed schema: no INFO mutations",vi->n==0);
+        m_release(vi);
+        cpc_setup_hook(sr,sp);
+        CHECK("strict malformed schema: SETUP unchanged",sp->n==0);
+        vspi_as_dict=1;
+        vi=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+        cpc_info_hook(vi);
+        CHECK("strict valid schema: INFO advertised",g(vi,"vehicleStateProtocolInfo")!=0);
+        cpc_setup_hook(sr,sp);
+        CHECK("strict valid schema: SETUP enabled",g(sp,"enabledFeatures")!=0);
+        vspi_as_dict=0;
+        m_release(vi);m_release(sr);m_release(sp);
+        remove(DIR "cpc-test-strict-schema");
+        remove(DIR "cpc-ultra");
+        remove(DIR "cpc-vspi.bplist");
+        CHECK("strict schema tests leak-free",live==0);
     }
     {
         printf("-- video stage 2: POST /command without a type, and the two video setup commands\n");
