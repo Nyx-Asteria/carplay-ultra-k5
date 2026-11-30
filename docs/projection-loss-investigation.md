@@ -1,6 +1,6 @@
 # P1 projection loss — audio activity versus transport inactivity
 
-Status: high-priority cross-package investigation, owner observation 2026-11-30. Applies to the upcoming release family (owner referred to 3.0.n; current approved NCPU branch/version remains 1.0/1.0.0 unless explicitly changed). Do not infer a root cause or version rename.
+Status: P1 high-priority cross-package investigation. Owner explicitly approved the documented parked test matrix, cross-package logging requirements, and acceptance criteria on 2026-11-30. Applies to the upcoming release family (owner referred to 3.0.n; current approved NCPU branch/version remains 1.0/1.0.0 unless explicitly changed). Do not infer a root cause or version rename.
 
 ## Observed and untested
 - Historical projection loss when leaving CarPlay for Kia native UI without active iPhone media, including native radio or silence. Active phone media appeared to prevent it. Exact triggering component, duration and reproducibility not established.

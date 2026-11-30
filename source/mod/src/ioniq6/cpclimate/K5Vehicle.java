@@ -67,8 +67,9 @@ final class K5Vehicle extends Thread implements VehiclePage.Listener {
         }
         final Intent i = shortcuts.get(id);
         if (i == null) return;
+        final VsChannel.Epoch requested=VsChannel.currentEpoch();
         main.post(new Runnable() { public void run() {
-            if (!enabled() || !CpClimate.sessionActive) { log.log("[vehicle] shortcut rejected: inactive session"); return; }
+            if (!enabled() || !CpClimate.sessionActive || !VsChannel.epochCurrent(requested)) { log.log("[vehicle] shortcut rejected: inactive session"); return; }
             try { context.startActivity(new Intent(i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); log.log("[vehicle] opened " + id); }
             catch (Exception e) { log.log("[vehicle] launch failed " + id + ": " + e.getClass().getSimpleName()); }
         }});

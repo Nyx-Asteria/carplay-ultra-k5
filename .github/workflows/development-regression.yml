@@ -73,6 +73,8 @@ jobs:
           mkdir -p out/tests/session-pair
           java -cp "out/tests:$CP" ioniq6.cpclimate.SessionPairTest out/tests/session-pair
           java -cp "out/tests:$CP" ioniq6.cpclimate.VehicleDeliveryOwnershipTest
+          javac --release 8 -cp "$CP" -d out/tests source/tests/SessionCommandQueueTest.java
+          java -cp "out/tests:$CP" ioniq6.cpclimate.SessionCommandQueueTest
           javac --release 8 -cp "$CP" -d out/tests source/tests/VolumePanelPolicyTest.java
           java -cp "out/tests:$CP" ioniq6.cpclimate.VolumePanelPolicyTest
           python3 - <<'PY'

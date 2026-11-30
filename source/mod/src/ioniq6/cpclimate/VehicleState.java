@@ -50,7 +50,7 @@ final class VehicleState {
 
     /** the real car, when one is attached (CarClimate): it gets what the phone writes */
     interface Car {
-        void phoneWrote(Map<Long, Object> written, Map<Long, Object> now);
+        void phoneWrote(VehicleState owner, Map<Long, Object> written, Map<Long, Object> now);
     }
 
     /** how long a value the phone wrote wins over the car's old one, while the car catches up */
@@ -818,6 +818,7 @@ final class VehicleState {
 
     synchronized List<Out> handle(int lane, byte[] message) {
         List<Out> answers = new ArrayList<Out>();
+        if (connectionEpoch != null && !VsChannel.epochCurrent(connectionEpoch)) return answers;
         Object outer;
         try {
             outer = OpackCodec.decode(message);
@@ -980,7 +981,7 @@ final class VehicleState {
                 Long iid = OpackCodec.asLong(e.getKey());
                 if (iid != null && writable.contains(iid)) audioWrites.put(iid, e.getValue());
             }
-            audio.phoneWrote(audioWrites);
+            audio.phoneWrote(this,audioWrites);
         }
         Car c = car;
         if (c == null) {
@@ -995,7 +996,7 @@ final class VehicleState {
                 sent.put(iid, e.getValue());
                 heldSince.put(iid, now);
             }
-            c.phoneWrote(sent, new TreeMap<Long, Object>(values));
+            c.phoneWrote(this,sent, new TreeMap<Long, Object>(values));
         }
         List<Out> answers = new ArrayList<Out>();
         answers.add(new Out(lane, wrap(dict("command", "writeResponse", "transactionID", transaction, "errors", results))));

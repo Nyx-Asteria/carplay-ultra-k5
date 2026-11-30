@@ -321,7 +321,7 @@ public class ClimateMapTest {
         // with a car attached: writes go to it (no LIVI rules), and the phone's value holds while the car catches up
         final List<Map<Long, Object>> sent = new java.util.ArrayList<Map<Long, Object>>();
         vs.car = new VehicleState.Car() {
-            public void phoneWrote(Map<Long, Object> written, Map<Long, Object> state) {
+            public void phoneWrote(VehicleState owner, Map<Long, Object> written, Map<Long, Object> state) {
                 sent.add(written);
             }
         };
@@ -351,7 +351,7 @@ public class ClimateMapTest {
         // setting blank_when_off: climate off -> the phone is told "no value" (-6727) for the temperatures
         ClimateMap.blankWhenOff = true;
         VehicleState bs = new VehicleState(new VsChannel.Log() { public void log(String m) { } });
-        bs.car = new VehicleState.Car() { public void phoneWrote(Map<Long, Object> w, Map<Long, Object> s) { } };
+        bs.car = new VehicleState.Car() { public void phoneWrote(VehicleState owner, Map<Long, Object> w, Map<Long, Object> s) { } };
         bs.handle(VehicleState.HIGH, VehicleState.wrap(VehicleState.dict("command", "registerRequest", "transactionID", 1L,
                 "values", java.util.Arrays.asList((Object) 520L, 534L, 514L))));
         bs.fromCar(ClimateMap.toCarPlay(onC));
@@ -371,7 +371,7 @@ public class ClimateMapTest {
         VehicleState.extras = true;
         VehicleState.coolingLayout = true;
         VehicleState cs = new VehicleState(new VsChannel.Log() { public void log(String m) { } });
-        cs.car = new VehicleState.Car() { public void phoneWrote(Map<Long, Object> w, Map<Long, Object> s) { } };
+        cs.car = new VehicleState.Car() { public void phoneWrote(VehicleState owner, Map<Long, Object> w, Map<Long, Object> s) { } };
         cs.handle(VehicleState.HIGH, VehicleState.wrap(VehicleState.dict("command", "registerRequest", "transactionID", 1L,
                 "values", java.util.Arrays.asList((Object) 1026L, 1027L))));
         ClimateMap.Reading cool3 = car(1, 0, 0, 0, 2, 3, 2, 77, 0);

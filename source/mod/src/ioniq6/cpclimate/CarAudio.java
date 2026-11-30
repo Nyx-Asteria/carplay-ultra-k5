@@ -86,6 +86,7 @@ final class CarAudio extends Thread {
     private final hmgapi.hook.ModContext mod;
     private final java.util.Set<Long> observed = new java.util.HashSet<Long>();
     private volatile long observedGeneration = -1;
+    private volatile long observedAt = -1;
     private final int[] wanted = new int[LINKS.length];
     private int failures;
 
@@ -113,7 +114,7 @@ final class CarAudio extends Thread {
      * any of the values was one of this class's (CarClimate then doesn't report it as unknown).
      */
     boolean active() { return mod.enabled() && mod.settingBoolean("k5_integration", true) && CpClimate.sessionActive; }
-    boolean phoneWrote(Map<Long, Object> written) {
+    boolean phoneWrote(VehicleState owner,Map<Long, Object> written) {
         boolean mine = false;
         for (int i = 0; i < LINKS.length; i++) {
             Object v = written.get(LINKS[i][0]);
@@ -121,7 +122,7 @@ final class CarAudio extends Thread {
             mine = true;
             Long pct = OpackCodec.asLong(v);
             if (pct == null || txSet < 0) continue;
-            if (!active() || shown == null || shown != state[0] || observedGeneration != CpClimate.sessionGeneration || !hasObserved(LINKS[i][0])) {
+            if (!observedFor(owner,LINKS[i][0])) {
                 out.log("[audio] volume from the phone ignored: the car's level hasn't been shown to it yet");
                 continue;
             }
@@ -129,19 +130,26 @@ final class CarAudio extends Thread {
             synchronized (wanted) {
                 wanted[i] = level;
             }
-            if (!sends.offer(new long[] { i, level, CpClimate.sessionGeneration, LINKS[i][1] })) out.log("[audio] queue full; level dropped");
+            if (!sends.offer(new long[] { i, level, owner.connectionEpoch.generation, LINKS[i][1] })) out.log("[audio] queue full; level dropped");
         }
         Object m = written.get(VehicleState.MUTE);
         if (m instanceof Boolean) {
             mine = true;
-            if (active() && shown != null && shown == state[0] && observedGeneration == CpClimate.sessionGeneration && hasObserved(VehicleState.MUTE)) {
-                if (!sends.offer(new long[] { -1, (Boolean) m ? 1 : 0, CpClimate.sessionGeneration, -1 })) out.log("[audio] queue full; mute dropped");
+            if (observedFor(owner,VehicleState.MUTE)) {
+                if (!sends.offer(new long[] { -1, (Boolean) m ? 1 : 0, owner.connectionEpoch.generation, -1 })) out.log("[audio] queue full; mute dropped");
             }
         }
         return mine;
     }
 
-    boolean panelReady() { VehicleState owner = shown; return active() && owner != null && owner == state[0] && VsChannel.epochCurrent(owner.connectionEpoch) && observedGeneration == CpClimate.sessionGeneration && hasObserved(VehicleState.VOLUME); }
+    private synchronized boolean observedFor(VehicleState owner,long iid) {
+        return active() && owner != null && owner == shown
+                && SessionCommandQueue.current(owner,state)
+                && observedGeneration == owner.connectionEpoch.generation
+                && VolumePanelPolicy.fresh(android.os.SystemClock.elapsedRealtime(),observedAt)
+                && observed.contains(iid);
+    }
+    boolean panelReady() { return observedFor(shown,VehicleState.VOLUME); }
 
     private synchronized boolean hasObserved(long iid) { return observed.contains(iid); }
 
@@ -157,7 +165,10 @@ final class CarAudio extends Thread {
                         return;
                     }
                     try {
-                        if (!active() || s[2] != CpClimate.sessionGeneration || shown == null || shown != state[0]) continue;
+                        VehicleState owner=shown;
+                        long iid=s[0]<0 ? VehicleState.MUTE : LINKS[(int)s[0]][0];
+                        if (owner==null || !observedFor(owner,iid)
+                                || s[2]!=owner.connectionEpoch.generation) continue;
                         if (s[0] < 0) {
                             call(s[1] == 1 ? txMute : txUnmute);
                             muted = s[1] == 1;
@@ -199,7 +210,7 @@ final class CarAudio extends Thread {
                 }
                 VehicleState vs;
                 synchronized (state) { vs = state[0]; }
-                if (!active() || vs == null || !(lanes[0].isOpen() || lanes[1].isOpen())) { shown = null; observedGeneration = -1; synchronized (this) { observed.clear(); } sends.clear(); VolumePanel.publishReady(panelContext, false); continue; }
+                if (!active() || vs == null || !(lanes[0].isOpen() || lanes[1].isOpen())) { shown = null; observedGeneration = -1; observedAt = -1; synchronized (this) { observed.clear(); } sends.clear(); VolumePanel.publishReady(panelContext, false); continue; }
                 long generation = CpClimate.sessionGeneration;
                 Map<Long, Object> fresh = new LinkedHashMap<Long, Object>();
                 StringBuilder seen = new StringBuilder();
@@ -219,7 +230,7 @@ final class CarAudio extends Thread {
                 if (!active() || generation != CpClimate.sessionGeneration || vs != state[0]) continue;
                 if (!VsChannel.epochCurrent(vs.connectionEpoch) || !lanes[1].deliverOwned(vs,vs.fromCar(fresh))
                         || !active() || generation != CpClimate.sessionGeneration) {
-                    shown = null; observedGeneration = -1;
+                    shown = null; observedGeneration = -1; observedAt = -1;
                     synchronized (this) { observed.clear(); }
                     sends.clear();
                     VolumePanel.publishReady(panelContext,false);
@@ -227,13 +238,14 @@ final class CarAudio extends Thread {
                 }
                 synchronized (this) { observed.clear(); observed.addAll(fresh.keySet()); }
                 observedGeneration = generation;
+                observedAt = android.os.SystemClock.elapsedRealtime();
                 shown = vs;
                 VolumePanel.publishReady(panelContext, panelReady() && mod.settingBoolean("suppress_stock_volume", true));
                 failures = 0;
             } catch (InterruptedException e) {
                 return;
             } catch (Throwable t) {
-                shown = null; observedGeneration = -1;
+                shown = null; observedGeneration = -1; observedAt = -1;
                 synchronized (this) { observed.clear(); }
                 sends.clear();
                 VolumePanel.publishReady(panelContext,false);
@@ -253,7 +265,10 @@ final class CarAudio extends Thread {
             for (int a : args) data.writeInt(a);
             if (!b.transact(code, data, reply, 0)) throw new IllegalStateException("audio transaction rejected");
             reply.readException();
-            return reply.dataAvail() >= 4 ? reply.readInt() : 0;
+            if (reply.dataAvail() >= 4) return reply.readInt();
+            if (code == txGet || code == txUserMute || code == txCurrent)
+                throw new IllegalStateException("missing audio getter result");
+            return 0;
         } finally {
             data.recycle();
             reply.recycle();
