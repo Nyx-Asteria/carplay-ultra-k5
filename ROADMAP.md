@@ -25,3 +25,5 @@ Cycle 6 companion contract: NWP 1.0 original API v2 and RC6 StartSession prepara
 Owner scope update (2026-11-30): remove Nemesis shortcut for 1.0.0; retain manifest-confirmed explicit HMG-API MainActivity entry and validate actual launch/return while parked. Engineering Mode activities are an investigation/test item only, no advertised shortcut or assumed accessibility; respect existing OEM access restrictions. Not a release gate by itself. See HANDOFF.md.
 
 Cycle 15: eight-setting stable boundary implemented; old AirPlay/iAP/HID activation paths disabled, OEM media popup retained, old radio diagnostics button removed. Preserve research at RC12-final and 74ec1ec, no runtime AirPlay until isolated later testing. FileTransfer research relocation remains outstanding. Diagnostic-only all-features-off and PPS ownership audit still required.
+
+Cycle 15 follow-up: six FileTransfer helpers and six original tests preserved under research/filetransfer, outside production module, with original WCP blob IDs and GPL provenance. No runtime activation, no unknown stream admission. Future integration only on evidence; no 1.0 release dependency.
