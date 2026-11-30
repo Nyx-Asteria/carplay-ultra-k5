@@ -1,0 +1,120 @@
+name: Coordinated signing preflight
+on:
+  push:
+    branches: ['1.0']
+    paths:
+      - 'release/**'
+      - 'source/tools/check-companion-lock.py'
+      - 'source/tools/verify-signer.sh'
+      - '.github/workflows/signing-preflight.yml'
+  workflow_dispatch:
+    inputs:
+      verify_permanent:
+        description: 'Verify existing permanent key pair and Comfort APK keystore (no package signing or publication)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.lock.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: lock
+        run: |
+          python3 source/tools/check-companion-lock.py
+          echo "matrix=$(python3 source/tools/check-companion-lock.py --matrix)" >> "$GITHUB_OUTPUT"
+  companion-sources:
+    needs: lock
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.lock.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.commit }}
+          path: .candidate
+          persist-credentials: false
+      - run: python3 source/tools/check-companion-lock.py --slot "${{ matrix.slot }}" --checkout .candidate
+  signer:
+    runs-on: ubuntu-24.04
+    if: github.ref == 'refs/heads/1.0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Open-HMG/HMG-API
+          ref: 03e6f251f9abb61b140ee46b4a29876ebd1de541
+          path: .hmgapi
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build exact SDK
+        run: |
+          set -euo pipefail
+          (cd .hmgapi && ./build.sh sdk)
+          mkdir -p out/sdk
+          unzip -q .hmgapi/out/dist/hmgapi-mod-sdk-*.zip -d out/sdk
+      - name: Exercise signer preflight using disposable keys only
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          sdk="$PWD/out/sdk"
+          signing(){ java -cp "$sdk/lib/hmgapi-engine.jar" hmgapi.engine.Signing "$@"; }
+          signing keygen "$work/test" >/dev/null
+          signing keygen "$work/other" >/dev/null
+          expected=$(signing uuid "$work/test.pub")
+          bash source/tools/verify-signer.sh "$sdk" "$work/test" "$expected"
+          if bash source/tools/verify-signer.sh "$sdk" "$work/test" "d515981b-afc8-8230-ae0f-62d32de366bc"; then
+            echo 'Unexpected permanent signer match'; exit 1
+          fi
+          cp "$work/other" "$work/test"
+          if bash source/tools/verify-signer.sh "$sdk" "$work/test" "$expected"; then
+            echo 'Mismatched private key accepted'; exit 1
+          fi
+      - name: Verify authorized permanent HMG-API key pair
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_permanent
+        env:
+          MOD_KEY: ${{ secrets.MOD_KEY }}
+          MOD_KEY_PUB: ${{ secrets.MOD_KEY_PUB }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          test -n "$MOD_KEY" && test -n "$MOD_KEY_PUB" || { echo 'Missing permanent signer secrets'; exit 1; }
+          printf '%s' "$MOD_KEY" | base64 -d > "$work/author"
+          printf '%s' "$MOD_KEY_PUB" | base64 -d > "$work/author.pub"
+          unset MOD_KEY MOD_KEY_PUB
+          bash source/tools/verify-signer.sh "$PWD/out/sdk" "$work/author" "d515981b-afc8-8230-ae0f-62d32de366bc"
+      - name: Verify separate persistent Comfort APK keystore
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_permanent
+        env:
+          APP_KEY_P12: ${{ secrets.APP_KEY_P12 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          test -n "$APP_KEY_P12" || { echo 'Comfort persistent APK keystore missing'; exit 1; }
+          printf '%s' "$APP_KEY_P12" | base64 -d > "$work/app.p12"
+          unset APP_KEY_P12
+          export LC_ALL=C
+          keytool -list -storetype PKCS12 -keystore "$work/app.p12" -storepass example -alias app > "$work/info"
+          grep -q 'PrivateKeyEntry' "$work/info"
+          echo 'Comfort APK keystore contains required private-key entry; historical certificate continuity not yet verified.'

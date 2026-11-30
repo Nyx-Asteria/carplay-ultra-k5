@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "purpose": "temporary centralized internal candidate preparation; not publication authorization",
+  "sdk_final": "03e6f251f9abb61b140ee46b4a29876ebd1de541",
+  "sdk_rc10": "daa083717f07565ba16dc8a4d26291b7d68d3bf4",
+  "expected_author_uuid": "d515981b-afc8-8230-ae0f-62d32de366bc",
+  "ncpu": {
+    "id": "nyx-carplay-ultra",
+    "version": "1.0.0",
+    "sdk": "03e6f251f9abb61b140ee46b4a29876ebd1de541",
+    "source": "current verified 1.0 commit at packaging",
+    "artifact": "nyx-carplay-ultra-1.0.0.zip"
+  },
+  "companions": [
+    {
+      "slot": "nwp-stable",
+      "repository": "Nyx-Asteria/hmgapi-wireless-cp-aa",
+      "branch": "1.0",
+      "commit": "4fff2f47a1d1530bfd7093a30faabe2dd0c30a3a",
+      "manifest": "nyx-wireless-projection/mod.json",
+      "id": "nyx-wireless-projection",
+      "version": "1.0.0",
+      "name": "Nyx Wireless Projection",
+      "sdk": "03e6f251f9abb61b140ee46b4a29876ebd1de541",
+      "ci": [
+        46521663727
+      ],
+      "handoff": "HANDOFF.md",
+      "artifact": "nyx-wireless-projection-1.0.0.zip",
+      "alternative": false
+    },
+    {
+      "slot": "nwp-spp-log",
+      "repository": "Nyx-Asteria/hmgapi-wireless-cp-aa",
+      "branch": "1.0.0-spp-log",
+      "commit": "412fbbd67345027bb2741ccfba6ba387b656ae28",
+      "manifest": "nyx-wireless-projection/mod.json",
+      "id": "nyx-wireless-projection",
+      "version": "1.0.0",
+      "name": "Nyx Wireless Projection (SPP Log)",
+      "sdk": "03e6f251f9abb61b140ee46b4a29876ebd1de541",
+      "ci": [
+        46522689806
+      ],
+      "handoff": "HANDOFF.md",
+      "artifact": "nyx-wireless-projection-1.0.0-spp-log.zip",
+      "alternative": true
+    },
+    {
+      "slot": "stbt",
+      "repository": "Nyx-Asteria/Standalone_TBT",
+      "branch": "1.0",
+      "commit": "c6703cf37f0b9d9f974f56216b9d28fa22cca030",
+      "manifest": "mod.json",
+      "id": "standalone-tbt",
+      "version": "1.0.0",
+      "name": "Standalone TBT",
+      "sdk": "03e6f251f9abb61b140ee46b4a29876ebd1de541",
+      "ci": [
+        46521132994
+      ],
+      "handoff": "SIGNING_HANDOFF.md",
+      "artifact": "standalone-tbt-1.0.0.zip",
+      "alternative": false
+    },
+    {
+      "slot": "pps",
+      "repository": "Nyx-Asteria/Phone-Projection-Scaling",
+      "branch": "1.0",
+      "commit": "b8bffcadd8286dd782f79d88b0dec749c9faf7bc",
+      "manifest": "mod.json",
+      "id": "phone-projection-scaling",
+      "version": "1.0.1",
+      "name": "Phone Projection Scaling",
+      "sdk": "daa083717f07565ba16dc8a4d26291b7d68d3bf4",
+      "ci": [
+        46518161116
+      ],
+      "handoff": "SIGNING_HANDOFF.md",
+      "artifact": "phone-projection-scaling-1.0.1.zip",
+      "alternative": false
+    },
+    {
+      "slot": "comfort",
+      "repository": "Nyx-Asteria/hmgapi-comfort",
+      "branch": "1.2",
+      "commit": "cd1edc5474847032660fa406f90c55adc30dc0f8",
+      "manifest": "hmgapi-comfort/mod.json",
+      "id": "hmgapi-comfort",
+      "version": "1.2.0",
+      "name": "Comfort & Startup",
+      "sdk": "daa083717f07565ba16dc8a4d26291b7d68d3bf4",
+      "ci": [
+        46518952267
+      ],
+      "handoff": "SIGNING_HANDOFF.md",
+      "artifact": "hmgapi-comfort-v1.2.0.zip",
+      "alternative": false
+    },
+    {
+      "slot": "firmware-dump",
+      "repository": "Nyx-Asteria/Firmware-Dump",
+      "branch": "1.0",
+      "commit": "6fc9c7b3950927ca68e459283caac3bf20016095",
+      "manifest": "HMG-IconDump/mod.json",
+      "id": "firmware-dumper",
+      "version": "1.0.0",
+      "name": "Firmware Dumper",
+      "sdk": "03e6f251f9abb61b140ee46b4a29876ebd1de541",
+      "ci": [
+        46518672956,
+        46518673218
+      ],
+      "handoff": "SIGNING_HANDOFF.md",
+      "artifact": "firmware-dumper-1.0.0.zip",
+      "alternative": false
+    },
+    {
+      "slot": "menus",
+      "repository": "Nyx-Asteria/Engineering-and-Dealer-Menus",
+      "branch": "1.0",
+      "commit": "d74e80ab76bcdbcf68dfc3d50a685176bade6f83",
+      "manifest": "engineering-dealer-menus/mod.json",
+      "id": "engineering-dealer-menus",
+      "version": "1.0.0",
+      "name": "Engineering & Dealer Menus",
+      "sdk": "daa083717f07565ba16dc8a4d26291b7d68d3bf4",
+      "ci": [
+        46518786916
+      ],
+      "handoff": "SIGNING_HANDOFF.md",
+      "artifact": "engineering-dealer-menus-1.0.0-SIGNED-INTERNAL.zip",
+      "alternative": false
+    }
+  ]
+}
