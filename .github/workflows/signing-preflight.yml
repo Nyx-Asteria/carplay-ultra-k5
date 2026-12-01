@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       verify_permanent:
-        description: 'Verify existing permanent key pair and Comfort APK keystore (no package signing or publication)'
+        description: 'Verify existing NCPU permanent key pair (no package signing or publication)'
         type: boolean
         default: false
 permissions:
@@ -102,19 +102,3 @@ jobs:
           printf '%s' "$MOD_KEY_PUB" | base64 -d > "$work/author.pub"
           unset MOD_KEY MOD_KEY_PUB
           bash source/tools/verify-signer.sh "$PWD/out/sdk" "$work/author" "e3d2f300-2896-8a8b-ad51-107fa116267d"
-      - name: Verify separate persistent Comfort APK keystore
-        if: github.event_name == 'workflow_dispatch' && inputs.verify_permanent
-        env:
-          APP_KEY_P12: ${{ secrets.APP_KEY_P12 }}
-        run: |
-          set -euo pipefail
-          umask 077
-          work=$(mktemp -d)
-          trap 'rm -rf "$work"' EXIT
-          test -n "$APP_KEY_P12" || { echo 'Comfort persistent APK keystore missing'; exit 1; }
-          printf '%s' "$APP_KEY_P12" | base64 -d > "$work/app.p12"
-          unset APP_KEY_P12
-          export LC_ALL=C
-          keytool -list -storetype PKCS12 -keystore "$work/app.p12" -storepass example -alias app > "$work/info"
-          grep -q 'PrivateKeyEntry' "$work/info"
-          echo 'Comfort APK keystore contains required private-key entry; historical certificate continuity not yet verified.'

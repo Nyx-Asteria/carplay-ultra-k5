@@ -3,6 +3,11 @@ on:
   push:
     branches: ['1.0']
   workflow_dispatch:
+    inputs:
+      sign_internal:
+        description: 'Build a permanently signed internal NCPU candidate (no publication)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -35,6 +40,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   test:
+    needs: native-regression
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -48,8 +54,8 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          repository: Nyx-Asteria/hmgapi-wireless-cp-aa
-          ref: 4fff2f47a1d1530bfd7093a30faabe2dd0c30a3a
+          repository: Nyx-Asteria/Nyx-Wireless-Projection
+          ref: 149bac96248f88a6a55429aeb6bdb274ac998c6d
           path: .nwp
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -156,3 +162,42 @@ jobs:
           sh source/mod/tools/video/fetch-libs.sh
           HMGAPI_MOD_CLASSES="$PWD/out/work/classes" HMGAPI_R8_CLASSPATH_ARGS="--classpath $SDK/lib/hmgapi-runtime.jar --classpath $SDK/lib/hmgapi-runtime-stubs.jar" sh source/mod/build.sh "$PWD/out/core"
           unzip -t out/core/hooks.jar
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-recipe-${{ github.sha }}
+          path: out/native
+      - name: Test package staging with disposable signer
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          sdk="$PWD/out/sdk"
+          signing(){ java -cp "$sdk/lib/hmgapi-engine.jar" hmgapi.engine.Signing "$@"; }
+          signing keygen "$work/author" >/dev/null
+          uuid=$(signing uuid "$work/author.pub")
+          bash source/tools/package-ncpu.sh "$sdk" "$work/author" "$uuid" "$PWD/out/core" "$PWD/out/native" "$PWD/out/disposable"
+          python3 source/tests/bundle-assembly-test.py "$sdk"
+      - name: Sign exact NCPU internal candidate
+        if: github.event_name == 'workflow_dispatch' && inputs.sign_internal && github.ref == 'refs/heads/1.0'
+        env:
+          MOD_KEY: ${{ secrets.MOD_KEY }}
+          MOD_KEY_PUB: ${{ secrets.MOD_KEY_PUB }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          test -n "$MOD_KEY" && test -n "$MOD_KEY_PUB"
+          printf '%s' "$MOD_KEY" | base64 -d > "$work/author"
+          printf '%s' "$MOD_KEY_PUB" | base64 -d > "$work/author.pub"
+          unset MOD_KEY MOD_KEY_PUB
+          uuid=$(python3 -c 'import json; print(json.load(open("release/companion-lock.json"))["expected_author_uuid"])')
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash source/tools/package-ncpu.sh "$PWD/out/sdk" "$work/author" "$uuid" "$PWD/out/core" "$PWD/out/native" "$PWD/out/signed-ncpu"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.sign_internal && github.ref == 'refs/heads/1.0'
+        with:
+          name: ncpu-SIGNED-INTERNAL-${{ github.sha }}
+          path: out/signed-ncpu/
+          if-no-files-found: error

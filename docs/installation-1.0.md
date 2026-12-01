@@ -1,0 +1,10 @@
+# Nyx 1.0 installation — internal candidate
+Target: Kia K5 DL322 USA, firmware 260507, HMG-API 1.1.0, Nemesis 1.17.1. Other firmware is not validated. Not public release authorization or evidence of vehicle acceptance.
+
+- **NCPU Required Bundle:** NCPU 1.0.0 + stable NWP 1.0.0.
+- **Nyx Complete Bundle:** those two plus Comfort 1.2.0, STBT 1.0.0, PPS 1.0.1, Firmware Dumper 1.0.0, Engineering & Dealer Menus 1.0.0. All optional packages remain independently installed; no new manifest dependencies.
+- Unpack the outer bundle on a computer, check SHA256SUMS, install individual mod ZIPs through supported HMG-API Updates. Do not install the outer ZIP as a mod. Install NWP before NCPU, apply/restart as required. Follow each optional package's own handoff.
+- Author UUID e3d2f300-2896-8a8b-ad51-107fa116267d. Back up settings/logs and normally remove old incompatible-author or conflicting legacy packages, apply/restart, install and restore settings. Never bypass author verification. Comfort APK certificate migration may need separate normal uninstall after backup.
+- First test stable NWP and NCPU only while parked, then add optional mods one at a time. STBT is the independent navigation provider; do not run competing legacy TBT. PPS uses restart-applied scaling and NCPU ownership arbitration. Comfort retains automation ownership.
+- The SPP Log variant is internal only and not in either stable bundle. Same NWP mod ID/version; replace stable using supported removal/restart if necessary; never install together. Enable diagnostics, keep other versions unchanged, test 3000ms baseline before shorter timings. USB recovery remains 3000ms.
+- Verify native apps/sidebar, Classic fallback, reconnect, HVAC and seat feedback, independent volume, radio, PPS 50/75/100%, diagnostics USB export. FM/HD discovery, SiriusXM and UI Sync opt-in, not vehicle verified. No AirPlay/FileTransfer activation. Bose feedback read-only; HD subchannel selection/SXM displayed numbering unresolved. Consult component test guides and report exact bundle compatibility manifest.
