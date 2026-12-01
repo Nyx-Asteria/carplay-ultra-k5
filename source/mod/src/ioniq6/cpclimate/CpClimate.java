@@ -68,7 +68,7 @@ public final class CpClimate extends ModEntry {
     static volatile boolean sessionActive;
     private static final ProjectionLifecycle lifecycle=new ProjectionLifecycle();
     static CarPlayMedia media;
-    public static boolean videoAllowed() { return VideoUi.enabled && sessionActive && ParkedVideo.allowed(); }
+    public static boolean videoAllowed() { return false; } // AirPlay is archived research, not a 1.0 feature.
 
     /** files/cpc-vspi.bplist: VehicleState.vspi for the native /info hook (removed if it can't be built) */
     static boolean writeVspi(File dir, VsChannel.Log log) {
@@ -114,7 +114,7 @@ public final class CpClimate extends ModEntry {
         if (!targetVerified) return;
         boolean climate = m.settingBoolean("k5_integration", true);
         boolean volume = VolumePanel.requested(m);
-        boolean any = climate || volume || m.settingBoolean("parked_video", false) || m.settingBoolean("ultra_theme", true);
+        boolean any = climate || volume || m.settingBoolean("ultra_theme", true);
         if (!any) { m.log("[runtime] all CPUL features off; disable CPUL itself to use standalone PPS CarPlay scaling"); return; }
         mod = m;
         File dir = app.context != null ? app.context.getFilesDir() : new File("/data/data/" + DIPO + "/files");
@@ -124,6 +124,11 @@ public final class CpClimate extends ModEntry {
         diagnostic.lifecycle("verified DiPO startup");
         writeFlag(dir,"cpc-diagnostic",diagnostic.captureEnabled(),"native diagnostic capture");
         diagnostic.startNative();
+        if (!StableRuntime.clearExperimentalFlags(dir)) {
+            diagnostic.lifecycle("stable startup blocked; obsolete experiment flags could not be cleared");
+            m.log("[native] obsolete experiment flags could not be cleared; patch withheld");
+            return;
+        }
         {
             // RC7 sidebar pairing on the RC5 core; no new theme features.
             UltraProfile profile = UltraProfile.select(targetVerified, m.enabled(),
@@ -139,30 +144,9 @@ public final class CpClimate extends ModEntry {
                 m.log("[native] Ultra profile publication failed; patch withheld");
                 return;
             }
-            boolean iapBridge = false, iap = false;
-            writeFlag(dir, "cpc-iap", false, "iAPChannel");
-            VehicleState.variant = profile.mode != 0 ? "DBX" : "";
+             VehicleState.variant = profile.mode != 0 ? "DBX" : "";
             m.log("vehicle variant " + (VehicleState.variant.isEmpty() ? "none" : VehicleState.variant));
-            // bit 1 = videoPlayback (the phone's AirPlay video while parked), bit 2 = hevc; both only when the phone offers them
-            // Stage 2 is not validated: do not offer video even if an old setting is saved.
-            int extraBits = m.settingBoolean("parked_video", false) && app.context != null ? 1 : 0;
-            if (extraBits != 0) {
-                ParkedVideo park = new ParkedVideo(m);
-                if (!park.available()) { m.log("[video] Park getter missing; video withheld"); extraBits = 0; }
-                else {
-                    boolean sound = m.settingBoolean("video_audio", false);
-                    writeNumber(dir, "cpc-video-nosound", sound ? 0 : 1, "video: picture only");
-                    m.log("[video-audio] local player audio requested=" + sound + "; stock projection route untouched");
-                    writeNumber(dir, "cpc-video-nopicture", 0, "video: picture enabled");
-                    new VideoMessages(new VsChannel.Log() { public void log(String s) { m.log("[video] " + s); } });
-                    if (!VideoMessages.startEngine(app.context)) {
-                        m.log("[video] engine unavailable; feature withheld");
-                        extraBits = 0;
-                    } else { park.start(); m.log("[video] engine initialized; Park confirmation required"); }
-                }
-            }
-            writeNumber(dir, "cpc-xenable", extraBits, extraBits != 0 ? "SETUP extra features: videoPlayback" : "SETUP extra features off");
-            writeNumber(dir, "cpc-hid", 0, "LIVI input devices in /info");   // on, iOS drew a knob-focus box
+            // No AirPlay, iAPChannel or alternate HID activation in stable 1.0.
             m.log("[native] requesting CarPlayCore recipe; application result is reported by HMG-API");
 
             // M2: the vehicle state data streams the native SETUP handler sends the phone to;
@@ -283,17 +267,7 @@ public final class CpClimate extends ModEntry {
             m.log("[climate] reader and both vehicle-state lanes started");
             // the Ultra experiment: the virtual cluster's video goes here and is thrown away
             if (cluster) new ClusterSink(log).start();
-            if ((extraBits & 1) != 0) new ClusterSink(log, 7134, "videoPlayback").start();
-            if ((extraBits & 1) != 0) VideoMessages.instance.start();
-            // video stage 1: requestUI("videoplayback:") kept from DiPO (no jump to the launcher), screen borrowed as LIVI does
-            VideoUi.out = log;
-            VideoUi.enabled = (extraBits & 1) != 0;
-            // the iAPChannel experiment, stage A: the phone's iAP stream is decrypted and logged only
-            if (iap) {
-                IapBridge.out = log;
-                IapBridge.loader = app.classLoader;
-                new IapChannel(dir, log, iapBridge).start();
-            }
+            // Experimental video and iAP source retained for isolated future research.
             // the uiSync experiment: the theme's layout/palette channel, answered by UiSync
             // Bootstrap the known Modular layout; palette selection is still subject to asset verification.
             if (uiSync) new UiSyncChannel(dir, log, UiSync.layout("Modular")).start();
@@ -313,8 +287,6 @@ public final class CpClimate extends ModEntry {
                     sessionGeneration++;
                     VsChannel.publishEpoch(sessionGeneration,false);
                     if (media != null) media.ended(p.thisObject);
-                    if(IapBridge.carPlay==p.thisObject)IapBridge.carPlay=null;
-                    VideoMessages.stopEngine("session finalized");
                     diagnostic.endObserved("DiPO finalization callback; initiating cause unknown");
                     m.log("[session] finalized");
                 }
@@ -337,8 +309,6 @@ public final class CpClimate extends ModEntry {
                     diagnostic.owned(VsChannel.currentEpoch(),"[projection-lifecycle] start transport_raw="+callbackInt(p.args));
                     if (media != null) media.started(p.thisObject);
                     m.log("[session] started generation=" + sessionGeneration);
-                    IapBridge.carPlay = p.thisObject;
-                    VideoUi.install(p.thisObject, app.classLoader);
                 }
             }
         });
@@ -366,31 +336,7 @@ public final class CpClimate extends ModEntry {
                 });
             }catch(Throwable t){diagnostic.lifecycle("DiPO decoder observation hook unavailable");}
         }
-        // Private K5 experiment: exact DiPO fingerprint and presentation-only method.
-        // Low-level hook is outside HookPlan; retain OEM behavior on any uncertainty.
-        if (app.context != null && "edc6f75f5ccf79b63dc85a0902b63d91".equals(ModContext.md5("/system/app/HKMC_DiPO.odex"))) {
-            try {
-                final android.content.Context mediaContext = app.context;
-                Class<?> service = hmgapi.hook.Hooks.findClass("com.daudio.app.dipo.service.DipoService", app.classLoader);
-                java.lang.reflect.Method osd = hmgapi.hook.Hooks.findMethodExact(service, "b", int.class, boolean.class);
-                if (osd.getReturnType() == void.class && java.lang.reflect.Modifier.isPrivate(osd.getModifiers())) {
-                    hmgapi.hook.Hooks.findAndHookMethod(service, "b", int.class, boolean.class, new MethodHook() {
-                        @Override protected void beforeHookedMethod(Param p) {
-                            try {
-                                if (!m.enabled() || !m.settingBoolean("k5_integration", true)
-                                        || !m.settingBoolean("suppress_stock_media", false)
-                                        || !sessionActive || !VolumePanel.foreground(mediaContext)) return;
-                                p.setResult(null);
-                            } catch (Throwable ignored) { /* Fail open. */ }
-                        }
-                    });
-                    m.log("[media-osd] exact K5 presentation hook installed (opt-in)");
-                }
-            } catch (Throwable t) {
-                m.log("[media-osd] hook unavailable; OEM retained: " + t);
-            }
-        }
-
+        // Preserve the OEM media OSD; only the separately supported volume panel owns suppression.
         m.log("M4 in " + app.processName + "; restart-count guard removed");
     }
 
@@ -404,8 +350,6 @@ public final class CpClimate extends ModEntry {
                 Object old=lifecycle.clear();
                 sessionActive=false;sessionGeneration++;VsChannel.publishEpoch(sessionGeneration,false);
                 if(media!=null&&old!=null)media.ended(old);
-                IapBridge.carPlay=null;
-                VideoMessages.stopEngine("mod disabled");
                 NcpuDiagnostics d=diagnostics;if(d!=null)d.finish("mod disabled");
             }
             theme.unregister(m);

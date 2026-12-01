@@ -1,4 +1,4 @@
-# Settings audit — approved direction, implementation pending
+# Settings audit — stable 1.0 boundary
 
 | Proposed setting | Proposed default | Policy |
 |---|---|---|
@@ -24,3 +24,5 @@ Cycle 9: retained sxm_schema_test preference key renamed SiriusXM Integration (e
 Cycle 9 follow-up: explicit SXM source/tune now implemented on historical mode13/tuneDirect path with per-request live sub/skip/lock gating. Opaque catalog identifiers only; displayed number, Apple acceptance, actual tune and live metadata still vehicle validation. Default off.
 
 Cycle 11: Diagnostic Logging default off added; one setting controls local session/startup spool and USB export, NCPU-LOGS. Exact event allowlist; no packet body. Remaining settings consolidation after logging integration; old parked video/media popup experiments still present.
+
+Cycle 15: all eight public toggles implemented with original keys and agreed defaults. Removed parked video/audio and media OSD experiments from startup, preserved historical sources for internal research; legacy native flags cleared or patch withheld. Removed obsolete radio diagnostic page controls; single Diagnostic Logging switch remains. AirPlay not available in stable 1.0. UI Sync and SXM still opt-in, actual functionality requires vehicle acceptance. CI pending.

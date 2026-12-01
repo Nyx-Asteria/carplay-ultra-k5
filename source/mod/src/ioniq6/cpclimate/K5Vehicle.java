@@ -145,7 +145,6 @@ final class K5Vehicle extends Thread implements VehiclePage.Listener {
                             comfort.refresh(fresh,current.connectionEpoch);
                         }
                     }
-                    if (radio.available()) fresh.put("radio.status", radio.diagnosticStatus());
                     if(enabled()&&bose.supported())fresh.put("bose.centerpoint",bose.refresh(current.connectionEpoch));
                     if(!SessionCommandQueue.current(current,state))continue;
                     Map<Long,Object> changed = page.update(current.connectionEpoch,fresh);
