@@ -19,3 +19,5 @@ Theme feature freeze: sidebars and known-good negotiation are release priorities
 Release gate: exact NWP contract, no overlapping recipes, all advertised controls validated or withheld, Classic fallback, projection/reconnect, PPS/STBT, diagnostics USB export, privacy, signature and migration. No publication on this checkpoint. Maintain permanent author UUID d515981b-afc8-8230-ae0f-62d32de366bc. 
 
 Owner-approved (2026-11-30) high-priority cross-package investigation: projection loss with inactive iPhone media, native audio or silence. Test navigation-only traffic, correlate NCPU/NWP/STBT diagnostics and isolate teardown initiator. See [investigation](docs/projection-loss-investigation.md). No unverified idle workaround; no version rename.
+
+Cycle 6 companion contract: NWP 1.0 original API v2 and RC6 StartSession preparation, no event-driven redesign in 1.0.x. Matched internal 1.1.0-StS-log deferred until 1.1 workstream; independent request switch only for future comparison. PPS 1.0.1 supports new and legacy Ultra IDs. New package identity and final HMG-API SDK floor implemented; runtime integration and staged native payload provenance remain release gates.

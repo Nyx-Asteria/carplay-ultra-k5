@@ -9,9 +9,30 @@ import java.lang.reflect.Method;
  * Registry acceptance is not proof that native identification was armed.
  */
 final class ThemeContribution {
-    private static final String PROVIDER = "wireless-carplay-aa";
+    static final String PROVIDER = "nyx-wireless-projection";
     private static final String API = "hmgapi.mods.wireless.api.CarPlayIdentification";
     private static final String SERVICE = "carplay-identification";
+
+    /** The real NWP API is loaded from the provider's class loader; never
+     * bundle its classes in NCPU. Original RC6 request policy stays true. */
+    static Class<?> compatibleApi(Object service) throws Exception {
+        if (service == null) return null;
+        Class<?> api = Class.forName(API, false, service.getClass().getClassLoader());
+        return api.isInstance(service) && api.getField("API_VERSION").getInt(null) == 2 ? api : null;
+    }
+
+    static Method contribute(Object service,String owner) throws Exception {
+        Class<?> api=compatibleApi(service);
+        if(api==null)throw new IllegalArgumentException("incompatible identity API");
+        Class<?> theme=Class.forName(API+"$ThemeIdentity",false,api.getClassLoader());
+        Object value=theme.getConstructor(String.class,long.class,String.class)
+                .newInstance("44C9FA31EC",985L,"19.0");
+        Method removal=api.getMethod("removeTheme",String.class);
+        // NWP 1.0 contract explicitly includes the original optional overload.
+        api.getMethod("registerTheme",String.class,theme,boolean.class)
+                .invoke(service,owner,value,true);
+        return removal;
+    }
     private Object registered;
     private Method remove;
 
@@ -19,8 +40,7 @@ final class ThemeContribution {
         try {
             Object service = mod.use(PROVIDER, SERVICE);
             if (service == null) { mod.log("[theme] provider not published"); return false; }
-            Class<?> api = Class.forName(API, false, service.getClass().getClassLoader());
-            return api.isInstance(service) && api.getField("API_VERSION").getInt(null) == 2;
+            return compatibleApi(service) != null;
         } catch (Throwable t) { mod.error("[theme] capability probe failed", t); return false; }
     }
 
@@ -29,23 +49,8 @@ final class ThemeContribution {
         try {
             Object service = mod.use(PROVIDER, SERVICE);
             if (service == null) { mod.log("[theme] shared identity service unavailable"); return false; }
-            Class<?> api = Class.forName(API, false, service.getClass().getClassLoader());
-            if (!api.isInstance(service) || api.getField("API_VERSION").getInt(null) != 2) { mod.log("[theme] incompatible shared identity API"); return false; }
-            Class<?> theme = Class.forName(API + "$ThemeIdentity", false, api.getClassLoader());
-            Object value = theme.getConstructor(String.class, long.class, String.class)
-                    .newInstance("44C9FA31EC", 985L, "19.0");
-            Method unregister = api.getMethod("removeTheme", String.class);
-            boolean start = true; // part of the consolidated Ultra profile
-            Method registration = null;
-            try { registration = api.getMethod("registerTheme", String.class, theme, boolean.class); }
-            catch (NoSuchMethodException stock) { /* original v2 provider */ }
-            if (registration != null) {
-                registration.invoke(service, mod.id, value, start);
-                mod.log("[theme] CarPlayStartSession requested=" + start + " (provider native result unverified)");
-            } else {
-                api.getMethod("registerTheme", String.class, theme).invoke(service, mod.id, value);
-                if (start) mod.log("[theme] CarPlayStartSession unavailable: provider extension not installed; identification only");
-            }
+            Method unregister = contribute(service,mod.id);
+            mod.log("[theme] original API v2 CarPlayStartSession requested=true (provider native result unverified)");
             registered = service;
             remove = unregister;
             mod.log("Ultra theme contribution accepted by registry (native activation unverified)");

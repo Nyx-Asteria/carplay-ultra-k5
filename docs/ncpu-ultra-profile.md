@@ -16,3 +16,5 @@ Baseline exact-SHA CI: 46497863728 and 46498235003 both success; later run's ARM
 
 ## Conservative native SETUP preservation
 RC5 replaced enabledFeatures with a new list on every VSP offer. RC12 preserved the original OEM feature array and appended missing contributions. Port only that behavior: preserve OEM order and unknown values; no duplicate NCPU entries; leave malformed arrays and absent VSP untouched. Retain RC5/RC7 unconditional Ultra viewAreas behavior; do not import independent UI Sync or experimental wide-area negotiation. Host tests cover stock list retention, themed additions, repeat invocation, populated no-VSP response and malformed reply. Exact native payload must regenerate in CI. No evidence yet that this resolves historical exit-to-native projection loss.
+
+Cycle 6 verifies the NWP 1.0 original API v2 overload against production registry; the consumer remains true for enabled sidebars, independent of the deferred event-driven 1.1.0-StS-log experiment. Provider is now nyx-wireless-projection. No 1.0 request toggle or change to display profile.
