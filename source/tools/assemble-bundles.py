@@ -68,6 +68,8 @@ def write_bundle(dest, selected, sources, manifest, guide):
             shutil.copyfile(sources[k], base/manifest[k]["artifact"])
         (base/"COMPATIBILITY.json").write_text(json.dumps({"schema":1,"packages":subset},indent=2)+"\n")
         shutil.copyfile(guide, base/"INSTALLATION.md")
+        shutil.copyfile(ROOT/"CHANGELOG.md",base/"CHANGELOG.md")
+        shutil.copyfile(ROOT/"docs/vehicle-acceptance-1.0.md",base/"TESTING.md")
         files = sorted(base.iterdir())
         (base/"SHA256SUMS").write_text("".join(digest(f)+"  "+f.name+"\n" for f in files))
         with zipfile.ZipFile(dest, "x", zipfile.ZIP_DEFLATED) as z:
@@ -123,6 +125,8 @@ def assemble(lock, inputs, ncpu_dir, sdk, dest, source_commit, guide):
                      ["ncpu","nwp-stable"],sources,manifest,guide)
         (stage/"COMPATIBILITY.json").write_text(json.dumps({"schema":1,"packages":list(manifest.values())},indent=2)+"\n")
         shutil.copyfile(guide,stage/"INSTALLATION.md")
+        shutil.copyfile(ROOT/"CHANGELOG.md",stage/"CHANGELOG.md")
+        shutil.copyfile(ROOT/"docs/vehicle-acceptance-1.0.md",stage/"TESTING.md")
         shutil.copyfile(ncpu_dir/"BUILD-PROVENANCE.json",stage/"NCPU-BUILD-PROVENANCE.json")
         files=sorted(f for f in stage.rglob("*") if f.is_file())
         (stage/"SHA256SUMS").write_text("".join(digest(f)+"  "+f.relative_to(stage).as_posix()+"\n" for f in files))

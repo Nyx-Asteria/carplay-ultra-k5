@@ -45,6 +45,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with zipfile.ZipFile(out/"Nyx-Complete-Bundle.zip") as z:
         assert len([n for n in z.namelist() if n.endswith(".zip")])==7
         assert not any("spp-log" in n for n in z.namelist())
+        assert {"COMPATIBILITY.json","SHA256SUMS","INSTALLATION.md","CHANGELOG.md","TESTING.md"} <= set(z.namelist())
     with zipfile.ZipFile(out/"NCPU-Required-Bundle-1.0.0.zip") as z:
         assert {n for n in z.namelist() if n.endswith(".zip")}=={"nyx-carplay-ultra-1.0.0.zip","nyx-wireless-projection-1.0.0.zip"}
     assert len(list((out/"individual").glob("*.zip")))==7

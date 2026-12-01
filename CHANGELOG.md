@@ -1,28 +1,36 @@
-# Changelog
+# Nyx CarPlay Ultra changelog
 
-Versions after 1.0.0 are test builds running on one car (Hyundai Ioniq 6, US, firmware 260507). 1.3.3 is published as a test build (an update for a car on 1.0.0); the main release is still 1.0.0.
+## 1.0.0 — reconstructed internal candidate (unreleased)
 
-## 1.3.3 (2026-11-10, in testing)
+Target only Kia K5 DL322 USA Gen5W_M firmware 260507, HMG-API 1.1.0, Nemesis 1.17.1. These are implemented changes and planned acceptance criteria, not verified on-car functionality claims. Reconstructed from RC5 with selected evidence-backed later code; no public RC train. Historical upstream changelog is preserved at [docs/archive/upstream-changelog.md](docs/archive/upstream-changelog.md).
 
-- **Experiment "Only CarPlay's volume slider in CarPlay"** (off by default): while CarPlay is on the screen, the volume knob and the steering wheel's volume buttons change the volume without the head unit's volume pop-up, so only CarPlay's slider shows.
-  - The knob's speed is kept: a fast spin moves as many steps as it does outside CarPlay.
-  - CarPlay's slider is told at once when a key changes the volume.
-  - The mute button stays the car's own; its pop-up is dismissed straight afterwards. Known issue: the pop-up still flashes for a moment.
-  - Anything unexpected leaves the key to the car, so the volume keys keep working as stock.
+### Projection and integration
+- New mod ID nyx-carplay-ultra, required nyx-wireless-projection; legacy incompatible mod conflicts. Preserve original NWP API v2 theme contribution and early StartSession policy, not API v3 or event-driven redesign.
+- Explicit Classic, generic Ultra and themed Ultra profiles; preserve OEM SETUP features and existing view areas. Virtual cluster for negotiation only. Ultra sidebars prioritized, UI Sync opt-in, no new theme/wallpaper availability claims.
+- PPS 1.0.1 INFO ownership: scale-only mode if vehicle, volume and Ultra are all disabled; standalone PPS when NCPU disabled. Strict startup flags and native schema requirements.
+- Immutable VSP session ownership, bounded command queues, stale request/readback rejection, lifecycle service identity and bounded auxiliary stream workers. Early negotiation allowed only for its immediately following active epoch. Same-service delayed finalization still ambiguous.
 
-## 1.2.x (2026-11-10, in testing)
+### Climate and Vehicle app
+- Retain K5 front heated/ventilated seat combined steps and OEM temperature unit conversions; guard stale commands, explicit off precedence and fresh DATC/BCM confirmation. No guessed alternative seat mapping or automatic retry.
+- Home, vehicle settings and explicit HMG-API activity shortcuts where resolvable; remove Nemesis shortcut. Optional Comfort threshold integration with original session and fresh units. Odometer and fuel range readbacks fail closed when unavailable.
+- Bose Centerpoint read-only feedback, source-scoped availability and raw state; no unverified write transaction.
 
-- **Car volume in CarPlay:** CarPlay's Volume page shows the head unit's real levels for media, navigation, phone and Siri, follows the knob and the steering wheel, and sets the car's volume. The phone can't change a level before it has been shown the car's own one, so nothing jumps.
-- **Vehicle notifications:** the Vehicle app's notification list is filled by the car; an entry you dismiss stays dismissed. One test entry is posted at each start.
-- **Readings match the cluster:** battery, range and odometer are rounded down as the instrument cluster does.
-- CarPlay's Radio app: its play and source buttons open the head unit's own radio (the app itself still has no stations).
+### Audio and radio
+- Independent volume panel toggle; first confirmed OEM readback before accepting phone writes, preserve native presentation outside CarPlay. Volume/media ownership checks, no autoplay.
+- Retain FM direct tune and seek, guarded native source activation; optional bounded read-only cached catalog, observed current station, SIS/ID3/logo and RDS PI-validated station-name fallback. No proactive scan.
+- Optional SiriusXM decoded catalog and opaque channel identity, guarded live eligible channel tune, passive live metadata and bounded local channel artwork. No guessed display number mapping or exhaustive channel scan. HD subchannel selection and Bose setter still unresolved.
 
-## 1.1.x (2026-11-10, in testing)
+### Diagnostics and settings
+- Eight restart-applied settings with opt-in FM/HD discovery, SiriusXM, UI Sync and single Diagnostic Logging switch.
+- Bounded asynchronous session/startup reports, private spool, SHA-256 verified USB export, monotonic/wall anchors and capped pre-session observation. Native INFO/SETUP/stream observations, VSP and cluster counters, OEM source/foreground, timeout/decoder callbacks and teardown window.
+- No raw protocol descriptions, song names, phone addresses, credentials or keys in the NCPU diagnostic reports. Required private receiver identity and lane-key files remain runtime state, not diagnostic exports. Other system logs have separate privacy limits.
+- AirPlay, iAPChannel and HID experiments disabled in production; historical FileTransfer helpers and six original tests retained outside production module. Unknown streams not newly advertised or admitted.
 
-- **The car's page in CarPlay's Vehicle app:** battery level, range and odometer; a Car home screen button; a Battery preconditioning switch (through Launchpad); the Light Vibes switch and button; buttons for HMG-API, NEMESIS Manager, Radio, EV and Vehicle settings.
-- Found on the way: the iPhone builds the Vehicle app from the description it is given when CarPlay connects, so the page is part of that description.
+### Build and distribution
+- Exact reviewed firmware recipe windows and rebuilt ARM payload, signed archive byte-comparison with compiled hooks/recipe, final HMG-API SDK pin. Permanent author migration to e3d2f300-2896-8a8b-ad51-107fa116267d; normal migration required for old author installations.
+- Independently signed companion pins and checksums. Nyx Complete Bundle (seven stable mods), NCPU Required Bundle (NCPU/NWP), individual stable archives; NWP SPP Log alternative internal only. No companion rebuilding during assembly.
 
-## 1.0.0 (2026-11-08)
-
-- Climate in CarPlay, both ways, with a panel for each seat.
-- The CarPlay Ultra theme with its wallpapers and Themes page.
+### Outstanding verification
+- All final candidate behavior remains vehicle-unverified. Core acceptance covers Ultra/Classic, reconnect, physical control feedback, actual radio and volume behavior, optional compatibility, disconnect investigation, installation/migration and USB export.
+- Unresolved HD multicast mapping, SiriusXM display numbering and service association, Bose writable route, intermittent seat/passenger feedback, optional UI Sync behavior. Withhold unsupported controls rather than claim completion.
+- Final permanent NCPU signing, bundle assembly and vehicle acceptance are outstanding; publication requires separate authorization.
