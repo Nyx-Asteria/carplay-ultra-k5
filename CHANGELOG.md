@@ -18,7 +18,7 @@ Target only Kia K5 DL322 USA Gen5W_M firmware 260507, HMG-API 1.1.0, Nemesis 1.1
 ### Audio and radio
 - Independent volume panel toggle; first confirmed OEM readback before accepting phone writes, preserve native presentation outside CarPlay. Volume/media ownership checks, no autoplay.
 - Retain FM direct tune and seek, guarded native source activation; optional bounded read-only cached catalog, observed current station, SIS/ID3/logo and RDS PI-validated station-name fallback. No proactive scan.
-- Optional SiriusXM decoded catalog and opaque channel identity, guarded live eligible channel tune, passive live metadata and bounded local channel artwork. No guessed display number mapping or exhaustive channel scan. HD subchannel selection and Bose setter still unresolved.
+- Optional SiriusXM decoded catalog and opaque channel identity, guarded live eligible channel tune, passive live metadata and bounded local channel artwork. Require matching eligible channel/service; observe cached display number for later mapping without publishing it as confirmed. Radio readback retains originating session/request and is independent of OEM launch shortcut resolution. No guessed display number mapping or exhaustive channel scan. HD subchannel selection and Bose setter still unresolved.
 
 ### Diagnostics and settings
 - Eight restart-applied settings with opt-in FM/HD discovery, SiriusXM, UI Sync and single Diagnostic Logging switch.

@@ -42,7 +42,7 @@ final class K5Radio {
     private Object sxmTuner;
     private volatile boolean sxmActive,sxmAvailable;
     private volatile long sxmGeneration=-1;
-    private String lastSxmNumbers="";
+    private volatile String lastSxmNumbers="";
 
     private void listenSxm(){
         if(!SxmCatalogBridge.enabled(mod))return;
@@ -84,8 +84,11 @@ final class K5Radio {
     }
 
     boolean sxmSelected(){return sxmActive&&probeActive(sxmGeneration);}
-    private void refreshSxm(java.util.Map<Long,Object> values,long g,int mode,int stream){
-        if(sxmGeneration!=g||mode!=4||stream!=41)lastSxmNumbers="";
+    private void refreshSxm(java.util.Map<Long,Object> values,long g,long request,long station,int mode,int stream){
+        if(!current(g,request,station))return;
+        // Never carry a previous generation's available flag into a new one.
+        if(sxmGeneration!=g){sxmAvailable=false;lastSxmNumbers="";}
+        if(mode!=4||stream!=41)lastSxmNumbers="";
         sxmActive=mode==4&&stream==41;sxmGeneration=g;
         if(!SxmCatalogBridge.enabled(mod)){sxmAvailable=false;return;}
         values.put(4131L,true);values.put(4133L,"");values.put(4134L,java.util.Collections.emptyList());
@@ -93,7 +96,7 @@ final class K5Radio {
         try{
             if(sxmTuner==null)sxmTuner=service(serviceName("SXM65H_SERVICE"),SXM_IFACE);
             int id=readInt(sxmTuner,SXM_IFACE,"getLastTunedChannelID");
-            if(!probeActive(g))return;
+            if(!current(g,request,station))return;
             sxmAvailable=sxmTuner!=null&&id>=0;
             if(!sxmAvailable){sxmTuner=null;sxmLive.channel(g,-1,android.os.SystemClock.elapsedRealtime());return;}
             values.put(4131L,false);
@@ -107,9 +110,9 @@ final class K5Radio {
                 sxmLive.publish(values,g,id,row);
                 if(sxmCatalog.request(g,now)){
                     try{
-                        java.lang.reflect.Method request=Class.forName(SXM_IFACE).getMethod("requestAllAvailableChannels");
-                        if(request.getReturnType()==void.class&&probeActive(g)&&sxmSelected()){
-                            request.invoke(sxmTuner);
+                        java.lang.reflect.Method catalogRequest=Class.forName(SXM_IFACE).getMethod("requestAllAvailableChannels");
+                        if(catalogRequest.getReturnType()==void.class&&current(g,request,station)&&sxmSelected()){
+                            catalogRequest.invoke(sxmTuner);
                             log.log("[radio-sxm] requested decoded OEM channel catalog");
                         }
                     }catch(Throwable t){log.log("[radio-sxm] catalog request unavailable: "+t.getClass().getSimpleName());}
@@ -233,7 +236,7 @@ final class K5Radio {
             // The command path still checks active source ownership before tuning.
             values.put(4115L, !(fmTuner != null && fmAudio != null && khz > 0));
             values.put(4116L, fmActive ? Long.toString(khz) : "");
-            refreshSxm(values,generation,mode,stream);
+            refreshSxm(values,generation,request,station,mode,stream);
             if(discovery){
                 if(fmActive&&current(generation,request,station))catalog.observe(khz,metadata.name(generation,khz,request,station));
                 if(fmTuner!=null&&catalog.shouldPoll(android.os.SystemClock.elapsedRealtime())){
