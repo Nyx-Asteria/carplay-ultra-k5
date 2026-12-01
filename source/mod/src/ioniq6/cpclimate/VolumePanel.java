@@ -41,6 +41,8 @@ final class VolumePanel {
                 final Context context = (Context)p.args[0];
                 if (android.os.Process.myUid() != 1000 || !"android".equals(context.getPackageName())) return;
                 installed = true;
+                RadioMetadata.install(mod,context,p.getResult());
+                if (!requested(mod)) return;
                 final HandlerThread thread = new HandlerThread("k5-volume-observer");
                 thread.start();
                 final Handler handler = new Handler(thread.getLooper());
