@@ -50,7 +50,7 @@ final class VehicleState {
 
     /** the real car, when one is attached (CarClimate): it gets what the phone writes */
     interface Car {
-        void phoneWrote(Map<Long, Object> written, Map<Long, Object> now);
+        void phoneWrote(VehicleState owner, Map<Long, Object> written, Map<Long, Object> now);
     }
 
     /** how long a value the phone wrote wins over the car's old one, while the car catches up */
@@ -818,6 +818,7 @@ final class VehicleState {
 
     synchronized List<Out> handle(int lane, byte[] message) {
         List<Out> answers = new ArrayList<Out>();
+        if (connectionEpoch != null && !VsChannel.epochCurrent(connectionEpoch)) return answers;
         Object outer;
         try {
             outer = OpackCodec.decode(message);
@@ -868,6 +869,28 @@ final class VehicleState {
      * state, so LIVI's rules don't run: each value is simply set, as LIVI's car_sets does.
      */
     synchronized List<Out> fromCar(Map<Long, Object> reported) {
+        return fromCar(reported,null,null);
+    }
+
+    static final class AudioFeedback {
+        final List<Out> answers;
+        final Set<Long> observed;
+        AudioFeedback(List<Out> answers,Set<Long> observed) {
+            this.answers=answers;
+            this.observed=observed;
+        }
+    }
+
+    /** Initial/recovered audio feedback is sent once, even if the value
+     * matches a cached/default value. Unsubscribed or held stale samples
+     * cannot establish readiness. Not a heartbeat or phone render acknowledgment. */
+    synchronized AudioFeedback audioFeedback(Map<Long,Object> reported,Set<Long> previous) {
+        Set<Long> accepted=new HashSet<Long>();
+        List<Out> answers=fromCar(reported,previous,accepted);
+        return new AudioFeedback(answers,accepted);
+    }
+
+    private List<Out> fromCar(Map<Long,Object> reported,Set<Long> previous,Set<Long> accepted) {
         Map<Object, Object> changed = new LinkedHashMap<Object, Object>();
         Map<Object, Object> blanked = new LinkedHashMap<Object, Object>();
         long now = System.currentTimeMillis();
@@ -884,6 +907,10 @@ final class VehicleState {
                 continue;
             }
             carSets(e.getKey(), e.getValue(), changed);
+            if (accepted != null && followed.contains(e.getKey())) {
+                accepted.add(e.getKey());
+                if (!previous.contains(e.getKey())) changed.put(e.getKey(),e.getValue());
+            }
         }
         List<Out> answers = new ArrayList<Out>();
         if (!blanked.isEmpty()) {
@@ -980,7 +1007,7 @@ final class VehicleState {
                 Long iid = OpackCodec.asLong(e.getKey());
                 if (iid != null && writable.contains(iid)) audioWrites.put(iid, e.getValue());
             }
-            audio.phoneWrote(audioWrites);
+            audio.phoneWrote(this,audioWrites);
         }
         Car c = car;
         if (c == null) {
@@ -995,7 +1022,7 @@ final class VehicleState {
                 sent.put(iid, e.getValue());
                 heldSince.put(iid, now);
             }
-            c.phoneWrote(sent, new TreeMap<Long, Object>(values));
+            c.phoneWrote(this,sent, new TreeMap<Long, Object>(values));
         }
         List<Out> answers = new ArrayList<Out>();
         answers.add(new Out(lane, wrap(dict("command", "writeResponse", "transactionID", transaction, "errors", results))));

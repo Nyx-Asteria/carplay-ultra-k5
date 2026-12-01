@@ -74,7 +74,7 @@ final class CarClimate extends Thread implements VehicleState.Car {
     private final Temperatures temps = new Temperatures();
     private int failures;
     private volatile int unit = -1;
-    private final LinkedBlockingQueue<ClimateMap.Command> commands = new LinkedBlockingQueue<ClimateMap.Command>();
+    private final SessionCommandQueue<ClimateMap.Command> commands = new SessionCommandQueue<ClimateMap.Command>(32,64);
     private final Body body = new Body();
     private final Binder bodyToken = new Binder();
     private IBinder bcm;
@@ -168,7 +168,8 @@ final class CarClimate extends Thread implements VehicleState.Car {
     }
 
     @Override
-    public void phoneWrote(Map<Long, Object> written, Map<Long, Object> now) {
+    public void phoneWrote(VehicleState owner, Map<Long, Object> written, Map<Long, Object> now) {
+        if (!SessionCommandQueue.current(owner, state)) return;
         List<ClimateMap.Command> list = ClimateMap.commands(written, now, unit);
         for (Map.Entry<Long,Object> e : written.entrySet()) {
             long iid = e.getKey();
@@ -191,10 +192,12 @@ final class CarClimate extends Thread implements VehicleState.Car {
             else list.add(new ClimateMap.Command(ClimateMap.AMBIENT, rgb[0], rgb[1], rgb[2]));
         }
         if (list.isEmpty() && ambient == null) out.log("CAR nothing to send for " + written.keySet());
-        for (ClimateMap.Command command : list) {
-            if (allowed(command)) commands.add(command);
-            else out.log("CAR test switch withheld " + command);
+        for (java.util.Iterator<ClimateMap.Command> it=list.iterator(); it.hasNext();) {
+            ClimateMap.Command command=it.next();
+            if (!allowed(command)) { out.log("CAR test switch withheld " + command); it.remove(); }
         }
+        if (!list.isEmpty() && !commands.offer(owner,state,list))
+            out.log("[climate] command batch withheld: stale owner or queue capacity");
     }
 
     /** sends the queued commands, one at a time */
@@ -203,16 +206,19 @@ final class CarClimate extends Thread implements VehicleState.Car {
             @Override
             public void run() {
                 while (true) {
-                    ClimateMap.Command c;
-                    try {
-                        c = commands.take();
-                    } catch (InterruptedException e) {
-                        return;
-                    }
-                    try {
-                        if (send(c)) out.log("CAR sent " + c);
-                    } catch (Throwable t) {
-                        out.log("CAR " + c + " failed: " + t);
+                    SessionCommandQueue.Batch<ClimateMap.Command> batch;
+                    try { batch=commands.take(); }
+                    catch (InterruptedException e) { return; }
+                    for (ClimateMap.Command command : batch.commands) {
+                        if (!SessionCommandQueue.current(batch.owner,state)) {
+                            out.log("[climate] discarded finalized session's pending commands");
+                            break;
+                        }
+                        try {
+                            if (send(command)) out.log("CAR sent " + command);
+                        } catch (Throwable t) {
+                            out.log("CAR " + command + " failed: " + t);
+                        }
                     }
                 }
             }
