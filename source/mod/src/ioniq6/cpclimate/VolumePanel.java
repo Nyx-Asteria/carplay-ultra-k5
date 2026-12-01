@@ -22,8 +22,9 @@ final class VolumePanel {
     private static boolean installed;
     private static final String PANEL_MD5 = "04fd3c2e9bc7444c2ae812b57a83ac5d";
     private static final String READY = "ioniq6.cpclimate.VOLUME_PANEL_READY";
-    private static final String PERMISSION = "android.permission.DEVICE_POWER";
-    private static volatile long readyUntil;
+    static final String PERMISSION = "android.permission.DEVICE_POWER";
+    private static final VolumePanelPolicy.Lease lease=new VolumePanelPolicy.Lease();
+    private static volatile boolean presentationReady;
     private static boolean readySent, verifiedPanel;
     private static long sentAt;
     private static Handler worker;
@@ -54,7 +55,8 @@ final class VolumePanel {
                         KeyEvent e = (KeyEvent)key.args[0];
                         if (!isVolume(e.getKeyCode()) || e.getAction() != KeyEvent.ACTION_DOWN) return;
                         handler.post(new Runnable() { public void run() {
-                            if (foreground(context)) context.sendBroadcast(new Intent(CarAudio.ACTION_CHANGED).setPackage("com.daudio.app.dipo"));
+                            if (mod.enabled()&&requested(mod)&&foreground(context))
+                                context.sendBroadcast(new Intent(CarAudio.ACTION_CHANGED).setPackage("com.daudio.app.dipo"),PERMISSION);
                         }});
                     }
                 });
@@ -81,22 +83,21 @@ final class VolumePanel {
                 @Override public void onReceive(Context c, Intent i) {
                     long now = android.os.SystemClock.elapsedRealtime();
                     long issued = i.getLongExtra("issued", -1);
-                    if (!VolumePanelPolicy.fresh(now, issued)) { readyUntil = 0; return; }
-                    readyUntil = i.getBooleanExtra("ready", false) ? issued + VolumePanelPolicy.LEASE_MS : 0;
+                    lease.receive(now,issued,i.getBooleanExtra("ready",false));
                 }
             }, new IntentFilter(READY), PERMISSION, handler);
             MethodHook presentation = new MethodHook() {
                 @Override protected void beforeHookedMethod(Param p) {
                     try {
                         long now = android.os.SystemClock.elapsedRealtime();
-                        if (!VolumePanelPolicy.eligible(mod.enabled(), verifiedPanel,
-                                requested(mod), readyUntil, now)) return;
+                        if (!VolumePanelPolicy.eligible(mod.enabled(), verifiedPanel&&presentationReady,
+                                requested(mod), lease.until(), now)) return;
                         Object dipo = context.getSystemService("dipo");
                         if (dipo == null) return;
                         Object stat = Points.call(null, "framework.dipo_manager.current_stat", dipo);
                         boolean connected = stat instanceof Number && ((Number)stat).intValue() == 1;
-                        if (!VolumePanelPolicy.suppress(mod.enabled(), verifiedPanel,
-                                requested(mod), readyUntil,
+                        if (!VolumePanelPolicy.suppress(mod.enabled(), verifiedPanel&&presentationReady,
+                                requested(mod), lease.until(),
                                 android.os.SystemClock.elapsedRealtime(), connected, foreground(context))) return;
                         p.setResult(null);
                         if (now - lastNotice > 2000) {
@@ -109,9 +110,10 @@ final class VolumePanel {
             Hooks.findAndHookMethod(panel, legacy.getName(), int.class, int.class, presentation);
             Hooks.findAndHookMethod(panel, modern.getName(), int.class, int.class, int.class, int.class,
                     int.class, int.class, int.class, presentation);
+            presentationReady=true;
             mod.log("[volume-panel] exact K5 legacy/new presentation hooks installed");
         } catch (Throwable t) {
-            readyUntil = 0;
+            presentationReady=false;
             mod.log("[volume-panel] presentation setup failed: " + t.getClass().getSimpleName());
         }
     }
@@ -153,11 +155,12 @@ final class VolumePanel {
         }
         final long generation = CpClimate.sessionGeneration;
         for (long delay : new long[]{90,250}) worker.postDelayed(new Runnable() { public void run() {
-            if (generation != CpClimate.sessionGeneration || !audio.panelReady() || !requested(mod) || !foreground(c)) return;
+            if (generation != CpClimate.sessionGeneration || !audio.panelReady() || !mod.enabled() || !requested(mod) || !foreground(c)) return;
             Parcel data = Parcel.obtain(), reply = Parcel.obtain();
             try {
                 IBinder b = CarClimate.service(CarAudio.SERVICE);
-                if (b == null) return;
+                if (b == null || !CarAudio.IFACE.equals(b.getInterfaceDescriptor())) return;
+                if(generation!=CpClimate.sessionGeneration||!audio.panelReady()||!foreground(c))return;
                 data.writeInterfaceToken(CarAudio.IFACE);
                 data.writeInt(0);
                 if (!b.transact(hide,data,reply,0)) return;

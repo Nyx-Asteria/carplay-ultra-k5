@@ -59,7 +59,7 @@ final class CarAudio extends Thread {
                     readNow();
                     VolumePanel.onStockKey(c, CarAudio.this);
                 }
-            }, new android.content.IntentFilter(ACTION_CHANGED));
+            }, new android.content.IntentFilter(ACTION_CHANGED),VolumePanel.PERMISSION,null);
         } catch (Throwable t) {
             out.log("[audio] no word from the volume keys (the levels are still read " + (1000 / PERIOD_MS) + " times a second): " + t);
         }
@@ -150,6 +150,10 @@ final class CarAudio extends Thread {
                 && observed.contains(iid);
     }
     boolean panelReady() { return observedFor(shown,VehicleState.VOLUME); }
+    synchronized void revoke(){
+        shown=null;observedGeneration=-1;observedAt=-1;observed.clear();sends.clear();
+        VolumePanel.publishReady(panelContext,false);
+    }
 
     private synchronized boolean hasObserved(long iid) { return observed.contains(iid); }
 
@@ -170,7 +174,7 @@ final class CarAudio extends Thread {
                         if (owner==null || !observedFor(owner,iid)
                                 || s[2]!=owner.connectionEpoch.generation) continue;
                         if (s[0] < 0) {
-                            call(s[1] == 1 ? txMute : txUnmute);
+                            callOwned(owner,iid,s[1] == 1 ? txMute : txUnmute);
                             muted = s[1] == 1;
                             out.log("[audio] " + (muted ? "muted" : "un-muted") + " for the phone");
                             continue;
@@ -180,7 +184,7 @@ final class CarAudio extends Thread {
                             if (wanted[(int) s[0]] != s[1]) continue;
                         }
                         int stream = (int) s[3];
-                        call(txSet, stream, (int) s[1], 0);
+                        callOwned(owner,iid,txSet,stream,(int)s[1],0);
                         out.log("[audio] stream " + stream + " set to " + s[1] + " for the phone");
                     } catch (Throwable t) {
                         out.log("[audio] not sent: " + t);
@@ -223,7 +227,10 @@ final class CarAudio extends Thread {
                     fresh.put(link[0], percent(level));
                     seen.append(link[1]).append('=').append(level).append(' ');
                 }
-                if (txUserMute >= 0) { boolean mute = call(txUserMute) != 0; fresh.put(VehicleState.MUTE, mute); seen.append("mute=").append(mute); }
+                if(txUserMute>=0){
+                    int raw=call(txUserMute);
+                    if(raw==0||raw==1){boolean mute=raw==1;fresh.put(VehicleState.MUTE,mute);seen.append("mute=").append(mute);}
+                }
                 if (!seen.toString().equals(last)) {
                     last = seen.toString();
                     out.log("[audio] " + last);
@@ -247,6 +254,7 @@ final class CarAudio extends Thread {
                     continue;
                 }
                 synchronized (this) {
+                    if(!SessionCommandQueue.current(vs,state)||!active()){revoke();continue;}
                     observed.clear();
                     observed.addAll(feedback.observed);
                     observedGeneration = generation;
@@ -268,14 +276,16 @@ final class CarAudio extends Thread {
     }
 
     /** a call taking ints and answering an int, a boolean or nothing (0) */
-    private int call(int code, int... args) throws Exception {
+    private int call(int code,int... args)throws Exception{return callOwned(null,0,code,args);}
+    private int callOwned(VehicleState owner,long iid,int code,int... args)throws Exception{
         if (code < 0) throw new IllegalStateException("this firmware has no such call");
         IBinder b = CarClimate.service(SERVICE);
-        if (b == null) throw new IllegalStateException("no " + SERVICE);
+        if (b == null || !IFACE.equals(b.getInterfaceDescriptor())) throw new IllegalStateException("audio service unavailable or descriptor mismatch");
         Parcel data = Parcel.obtain(), reply = Parcel.obtain();
         try {
             data.writeInterfaceToken(IFACE);
             for (int a : args) data.writeInt(a);
+            if(owner!=null&&!observedFor(owner,iid))throw new IllegalStateException("audio owner expired before dispatch");
             if (!b.transact(code, data, reply, 0)) throw new IllegalStateException("audio transaction rejected");
             reply.readException();
             if (reply.dataAvail() >= 4) return reply.readInt();
