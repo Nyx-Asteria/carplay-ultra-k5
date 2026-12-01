@@ -83,6 +83,21 @@ public final class SessionLogWriterTest {
                 check(!f.getName().contains("_session-0_"));real++;
             }
             check(real==SessionLogWriter.MAX_SESSIONS&&session.isDirectory());
+            // Disable must drain local lifecycle events, stop idle exporter,
+            // and refuse subsequent records. No USB mount required.
+            File disableRoot=new File(root,"disable");check(disableRoot.mkdir());
+            SessionLogWriter disabled=new SessionLogWriter(disableRoot,new SessionUsbExport(new SessionUsbDestination()));
+            disabled.start(42,"firmware=test");
+            disabled.record(42,INFO,CORE,"before disable");
+            disabled.finish(42,"mod disabled",0);
+            disabled.shutdown();
+            disabled.start(43,"must not start");
+            check(disabled.await(10000));check(disabled.awaitExporter(10000));
+            File[] finalReports=disableRoot.listFiles();
+            check(finalReports!=null&&finalReports.length==1);
+            check(SessionUsbExport.sessionName(finalReports[0].getName()));
+            check(read(new File(finalReports[0],"summary.txt")).contains("mod disabled"));
+            check(read(new File(finalReports[0],"session.log")).contains("before disable"));
             System.out.println("SessionLogWriterTest passed");
         }finally{SessionLogWriter.delete(root);}
     }

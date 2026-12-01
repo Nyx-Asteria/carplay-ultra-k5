@@ -108,6 +108,10 @@ final class SessionLogWriter {
         if(e.kind!=0) failure="session lifecycle queue exhausted";
     }
     synchronized void shutdown() { closed=true; requestExport(); }
+    boolean awaitExporter(long millis)throws InterruptedException{
+        Thread t=exportWorker;if(t==null)return true;
+        t.join(millis);return !t.isAlive();
+    }
     boolean await(long millis) throws InterruptedException { worker.join(millis); return !worker.isAlive(); }
     private void loop() {
         long last=androidIndependentMonotonic();
@@ -256,6 +260,7 @@ final class SessionLogWriter {
                 for(File f:files) {
                     if(closed)break;
                     synchronized(spoolLock) {
+                        if(closed)break;
                         if(!f.isDirectory()||!SessionUsbExport.sessionName(f.getName())||new File(f,".exported").isFile())continue;
                         exporting=f;
                     }

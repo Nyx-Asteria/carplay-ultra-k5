@@ -21,6 +21,8 @@ final class NcpuDiagnostics implements VsChannel.Log {
     private long endingMono=-1,endingWall=-1;
     private String endingReason;
     private ScheduledExecutorService timer;
+    private NativeDiagnosticCapture nativeCapture;
+    private volatile boolean stopped;
     private static final class Entry {
         final DiagnosticEvent event;
         final long wall,mono,seq;
@@ -37,7 +39,7 @@ final class NcpuDiagnostics implements VsChannel.Log {
             timer.scheduleWithFixedDelay(new Runnable(){public void run(){try{idle();}catch(RuntimeException ignored){}}},30,30,TimeUnit.SECONDS);
         }
     }
-    private boolean enabled(){return writer!=null&&mod.enabled()&&mod.settingBoolean("diagnostic_logging",false);}
+    private boolean enabled(){return !stopped&&writer!=null&&mod.enabled()&&mod.settingBoolean("diagnostic_logging",false);}
     boolean captureEnabled(){return enabled();}
     @Override public boolean telemetryEnabled(){return enabled();}
     @Override public synchronized void owned(VsChannel.Epoch owner,String message){
@@ -49,7 +51,23 @@ final class NcpuDiagnostics implements VsChannel.Log {
                 System.currentTimeMillis(),SystemClock.elapsedRealtime(),++sequence);
         write(generation,e,endingMono>=0?"owned_teardown":"owned_observation");
     }
-    void startNative(){if(enabled())new NativeDiagnosticCapture(this).start();}
+    synchronized void startNative(){
+        if(enabled()&&nativeCapture==null){nativeCapture=new NativeDiagnosticCapture(this);nativeCapture.start();}
+    }
+    /** Settings are restart-applied. Disabling stops new capture/export,
+     * drains the writer locally and leaves finalized reports for next boot. */
+    void shutdown(String reason){
+        NativeDiagnosticCapture capture;
+        synchronized(this){
+            if(stopped)return;
+            finish(reason);
+            stopped=true;pre.clear();
+            if(timer!=null)timer.shutdownNow();
+            if(writer!=null)writer.shutdown();
+            capture=nativeCapture;nativeCapture=null;
+        }
+        if(capture!=null)capture.stopCapture();
+    }
 
     synchronized void nativeObservation(NativeDiagnosticLine event){
         if(!enabled()||event.wall<=previousEndedWall)return;
