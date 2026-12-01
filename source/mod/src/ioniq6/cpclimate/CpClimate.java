@@ -72,6 +72,7 @@ public final class CpClimate extends ModEntry {
     static final Set<String> copied = new HashSet<String>();
     static boolean busy;
     static volatile long sessionGeneration;
+    static volatile long sessionStartedElapsed=-1;
     static volatile boolean sessionActive;
     static CarPlayMedia media;
     public static boolean videoAllowed() { return VideoUi.enabled && sessionActive && ParkedVideo.allowed(); }
@@ -109,6 +110,10 @@ public final class CpClimate extends ModEntry {
                     m.settingBoolean("ultra_theme", true), m.settingBoolean("ultra_sidebars", true))) {
                 theme.register(m);
             } else m.log("[theme] iAP2 contribution withheld by boot preflight/settings");
+            return;
+        }
+        if (K5Radio.PACKAGE.equals(app.packageName)) {
+            if(targetVerified&&app.context!=null&&SxmCatalogBridge.enabled(m)) SxmCatalogBridge.install(m,app.context);
             return;
         }
         if (!DIPO.equals(app.packageName)) return;
@@ -227,13 +232,22 @@ public final class CpClimate extends ModEntry {
                 }, log, m);
                 final K5Radio radio = vehicle == null ? null : vehicle.radio;
                 VehicleState.mediaControls = new VehicleState.Controls() {
-                    public void pressed(String name, Object value) {
+                    public void pressed(VehicleState owner,String name, Object value) {
+                        if(!SessionCommandQueue.current(owner,state))return;
+                        long generation=owner.connectionEpoch.generation;
                         // LIVI controlRequest parameters: frequency (integer kHz),
                         // identifier (decimal kHz string), optional sourceIdentifier.
                         if ("tuneToFrequency".equals(name) || "tuneToIdentifier".equals(name)) {
                             if (radio == null || !(value instanceof java.util.Map)) return;
                             java.util.Map<?,?> params = (java.util.Map<?,?>) value;
                             Object source = params.get("sourceIdentifier");
+                            if("SXM".equals(source)||(source==null&&radio.sxmSelected())){
+                                if("tuneToIdentifier".equals(name)&&params.get("identifier") instanceof String) {
+                                    if(!radio.tuneSxm((String)params.get("identifier"),generation))
+                                        log.log("[radio-sxm] tune refused: unknown identifier or unavailable catalog");
+                                }
+                                return;
+                            }
                             if (source != null && !"FM".equals(source)) return;
                             Long khz = null;
                             if ("tuneToFrequency".equals(name)) khz = OpackCodec.asLong(params.get("frequency"));
@@ -250,19 +264,23 @@ public final class CpClimate extends ModEntry {
                             Object source = ((java.util.Map<?,?>) value).get("identifier");
                             if ("FM".equals(source)) {
                                 if (!radio.selectFm()) log.log("[radio] FM selection refused");
+                            } else if ("SXM".equals(source)) {
+                                if(!radio.selectSxm(generation))log.log("[radio-sxm] source selection refused");
                             } else {
                                 radio.cancelPendingTune();
                                 log.log("[radio] unsupported source selection");
                             }
                             return;
                         }
+                        // Native satellite audio must never forward keys to phone media.
+                        if (radio != null && radio.sxmSelected()) return;
                         if (radio != null && radio.fmSelected()) {
                             if ("nextItem".equals(name)) { radio.seekFm(true); return; }
                             if ("previousItem".equals(name)) { radio.seekFm(false); return; }
                             // FM playback controls must not accidentally control the phone.
                             return;
                         }
-                        media.pressed(name, value);
+                        media.pressed(owner,name, value);
                     }
                 };
                 m.log("[media] manual controls ready; no autoplay");
@@ -301,6 +319,7 @@ public final class CpClimate extends ModEntry {
             @Override
             protected void afterHookedMethod(Param p) {
                 sessionGeneration++;
+                sessionStartedElapsed=android.os.SystemClock.elapsedRealtime();
                 sessionActive = true;
                 VsChannel.publishEpoch(sessionGeneration,true);
                 if (media != null) media.started(p.thisObject);
