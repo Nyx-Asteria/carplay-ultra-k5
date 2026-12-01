@@ -4,6 +4,21 @@ import java.util.*;
 /** API19 logcat reader. Bounded line storage and replay dedup. Never persist raw lines. */
 final class NativeDiagnosticCapture extends Thread{
     private final NcpuDiagnostics sink;
+    private volatile boolean stopped;
+    private Process running;
+    /** No reader join on the DiPO lifecycle thread. Destroy the subprocess
+     * so a quiet logcat cannot leave the observer blocked in read(). */
+    void stopCapture(){
+        Process p;
+        synchronized(this){stopped=true;p=running;}
+        interrupt();
+        if(p!=null)p.destroy();
+    }
+    private synchronized boolean attach(Process p){
+        if(stopped)return false;
+        running=p;return true;
+    }
+    private synchronized void detach(Process p){if(running==p)running=null;}
     private final int pid=android.os.Process.myPid();
     private final long born=System.currentTimeMillis();
     private long latest=born-1000;
@@ -21,14 +36,15 @@ final class NativeDiagnosticCapture extends Thread{
         }
     }
     public void run(){
-        while(sink.captureEnabled()&&!isInterrupted()){
+        while(!stopped&&sink.captureEnabled()&&!isInterrupted()){
             Process process=null;
             try{
                 process=new ProcessBuilder("logcat","-v","threadtime","-s","TccCarPlay:*").redirectErrorStream(true).start();
+                if(!attach(process))return;
                 Reader reader=new BufferedReader(new InputStreamReader(process.getInputStream(),"UTF-8"));
                 try{
                     String line;
-                    while(sink.captureEnabled()&&(line=boundedLine(reader))!=null){
+                    while(!stopped&&sink.captureEnabled()&&(line=boundedLine(reader))!=null){
                         NativeDiagnosticLine event=NativeDiagnosticLine.parse(line,pid,System.currentTimeMillis());
                         if(event==null||event.wall<born-1000||event.wall<latest-5000)continue;
                         String key=event.wall+" "+event.message;
@@ -38,8 +54,8 @@ final class NativeDiagnosticCapture extends Thread{
                     }
                 }finally{reader.close();}
             }catch(Exception ignored){}
-            finally{if(process!=null)process.destroy();}
-            if(!sink.captureEnabled())return;
+            finally{if(process!=null){detach(process);process.destroy();}}
+            if(stopped||!sink.captureEnabled())return;
             sink.lifecycle("native log reader ended; observation gap");
             try{Thread.sleep(2000);}catch(InterruptedException e){return;}
         }

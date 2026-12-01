@@ -379,7 +379,7 @@ public final class CpClimate extends ModEntry {
                 retireAuxiliary();
                 if(CarAudio.instance!=null)CarAudio.instance.revoke();
                 if(media!=null&&old!=null)media.ended(old);
-                NcpuDiagnostics d=diagnostics;if(d!=null)d.finish("mod disabled");
+                NcpuDiagnostics d=diagnostics;if(d!=null)d.shutdown("mod disabled");
             }
             theme.unregister(m);
         }
