@@ -17,7 +17,8 @@ import java.util.List;
 final class UiSyncChannel extends Thread {
     static final int PORT = 7135;
     static final String KEYS = "cpc-vs-3.key";
-    static final int MAX_LOGGED = 300;
+    private final AuxiliarySocketSlot slot=new AuxiliarySocketSlot();
+    void retireStale(){slot.retireStale();}
 
     final File dir;
     final VsChannel.Log out;
@@ -38,26 +39,30 @@ final class UiSyncChannel extends Thread {
             ServerSocket s = new ServerSocket();
             s.setReuseAddress(true);
             s.bind(new InetSocketAddress(PORT));
+            Thread worker=new Thread("ncpu-uisync-worker"){
+                public void run(){
+                    try{
+                        AuxiliarySocketSlot.Connection connection;
+                        while((connection=slot.take())!=null)serve(connection);
+                    }catch(InterruptedException e){Thread.currentThread().interrupt();}
+                    finally{slot.shutdown();}
+                }
+            };
+            worker.setDaemon(true);worker.start();
             out.log("[ui-sync] listener ready");
-            while (true) {
-                final Socket sock = s.accept();
-                new Thread("cp-climate-uisync-conn") {
-                    @Override
-                    public void run() {
-                        serve(sock);
-                    }
-                }.start();
-            }
+            while (true) slot.offer(s.accept(),VsChannel.currentEpoch());
         } catch (Throwable t) {
             out.log("[ui-sync] listener stopped");
-        }
+        }finally{slot.shutdown();}
     }
 
-    void serve(Socket sock) {
+    void serve(AuxiliarySocketSlot.Connection connection) {
+        Socket sock=connection.socket;
         out.log("[ui-sync] connection opened");
         int packages=0, replies=0, malformed=0;
         long bytes=0;
         try {
+            if(!slot.valid(connection))return;
             byte[] keys = IapChannel.readKeys(dir, KEYS);
             if (keys == null) {
                 out.log("[ui-sync] missing keys; closed");
@@ -70,18 +75,19 @@ final class UiSyncChannel extends Thread {
             InputStream in = sock.getInputStream();
             VsChannel.Writer w = new VsChannel.Writer(sock, sock.getOutputStream(), cipher);
             synchronized (sync) {
+                if(!slot.valid(connection))return;
                 sync.reopen();
             }
             byte[] sealed = new byte[64 * 1024];
             int have = 0;
             ByteArrayOutputStream plain = new ByteArrayOutputStream();
-            while (true) {
+            while (slot.valid(connection)) {
                 if (have == sealed.length) {
                     if(sealed.length>=128*1024){out.log("[ui-sync] frame buffer limit; closed");return;}
                     sealed = java.util.Arrays.copyOf(sealed, sealed.length * 2);
                 }
                 int n = in.read(sealed, have, sealed.length - have);
-                if (n < 0) break;
+                if (n < 0 || !slot.valid(connection)) break;
                 bytes+=n;
                 have += n;
                 int used = cipher.open(sealed, have, plain);
@@ -103,12 +109,14 @@ final class UiSyncChannel extends Thread {
                     int kind = VsChannel.be32(p, at + 4);
                     long token = (long) VsChannel.be32(p, at + 20) << 32 | (VsChannel.be32(p, at + 24) & 0xffffffffL);
                     int len = size - VsChannel.HEADER;
+                    if(!slot.valid(connection))return;
                     packages++;
                     if (kind == VsChannel.SYNC) w.send(VsChannel.pack(VsChannel.REPLY, 0, token, new byte[0]));
                     if (kind != VsChannel.REPLY && len > 0) {
                         byte[] body = java.util.Arrays.copyOfRange(p, at + VsChannel.HEADER, at + size);
                         List<byte[]> answers;
                         synchronized (sync) {
+                            if(!slot.valid(connection))return;
                             try {
                                 answers = sync.handle(body);
                             } catch (IllegalArgumentException e) {
@@ -118,6 +126,7 @@ final class UiSyncChannel extends Thread {
                             sync.choices.clear();
                         }
                         for (byte[] a : answers) {
+                            if(!slot.valid(connection))return;
                             w.send(VsChannel.pack(VsChannel.ASYNC, VsChannel.COMMAND, 0, a));
                             replies++;
                         }
@@ -131,7 +140,7 @@ final class UiSyncChannel extends Thread {
             out.log("[ui-sync] connection error");
         } finally {
             out.log("[ui-sync] closed packages="+packages+" replies="+replies+" malformed="+malformed+" rx_bytes="+bytes);
-            VsChannel.close(sock);
+            slot.finish(connection);
         }
     }
 }

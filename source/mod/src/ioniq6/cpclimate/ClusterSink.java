@@ -12,8 +12,8 @@ import java.net.Socket;
  */
 final class ClusterSink extends Thread {
     static final int PORT = 7132;
-    /** a progress line every this many bytes */
-    static final long REPORT_BYTES = 4L * 1024 * 1024;
+    private final AuxiliarySocketSlot slot=new AuxiliarySocketSlot();
+    void retireStale(){slot.retireStale();}
 
     final VsChannel.Log out;
     final int port;
@@ -38,23 +38,26 @@ final class ClusterSink extends Thread {
             ServerSocket s = new ServerSocket();
             s.setReuseAddress(true);
             s.bind(new InetSocketAddress(port));
+            Thread worker=new Thread("ncpu-cluster-worker"){
+                public void run(){
+                    try{
+                        AuxiliarySocketSlot.Connection connection;
+                        while((connection=slot.take())!=null)drain(connection);
+                    }catch(InterruptedException e){Thread.currentThread().interrupt();}
+                    finally{slot.shutdown();}
+                }
+            };
+            worker.setDaemon(true);worker.start();
             out.log(what + " listening on port " + port + " (experiment)");
-            while (true) {
-                final Socket sock = s.accept();
-                final VsChannel.Epoch accepted=VsChannel.currentEpoch();
-                new Thread("cp-climate-cluster-conn") {
-                    @Override
-                    public void run() {
-                        drain(sock,accepted);
-                    }
-                }.start();
-            }
+            while (true) slot.offer(s.accept(),VsChannel.currentEpoch());
         } catch (Throwable t) {
-            out.log(what + " listener stopped: " + t);
-        }
+            out.log(what + " listener stopped: " + t.getClass().getSimpleName());
+        }finally{slot.shutdown();}
     }
 
-    void drain(Socket sock,VsChannel.Epoch accepted) {
+    void drain(AuxiliarySocketSlot.Connection connection) {
+        Socket sock=connection.socket;
+        VsChannel.Epoch accepted=connection.accepted;
         long total = 0;
         long start = System.nanoTime()/1000000L,last=start;
         VsChannel.Epoch attached=accepted.active?accepted:null;
@@ -63,8 +66,9 @@ final class ClusterSink extends Thread {
             InputStream in = sock.getInputStream();
             byte[] buf = new byte[64 * 1024];
             int n;
-            while ((n = in.read(buf)) > 0) {
+            while (slot.valid(connection)&&(n = in.read(buf)) > 0) {
                 total += n;
+                if(!slot.valid(connection))break;
                 long now=System.nanoTime()/1000000L;
                 // Never stall startup waiting for DiPO; resolve only the original
                 // accept epoch or its immediately following start.
@@ -77,10 +81,7 @@ final class ClusterSink extends Thread {
         } catch (Throwable t) {
             out.log("[cluster-sink] connection error");
         } finally {
-            try {
-                sock.close();
-            } catch (Throwable ignored) {
-            }
+            slot.finish(connection);
             if(attached!=null)out.owned(attached,"[cluster-sink] state=closed rx_bytes="+total+" elapsed_ms="+(System.nanoTime()/1000000L-start));
             else out.log("[cluster-sink] closed without session association");
         }

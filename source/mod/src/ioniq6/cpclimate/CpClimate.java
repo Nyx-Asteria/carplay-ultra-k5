@@ -67,6 +67,12 @@ public final class CpClimate extends ModEntry {
     static volatile long sessionStartedElapsed=-1;
     static volatile boolean sessionActive;
     private static final ProjectionLifecycle lifecycle=new ProjectionLifecycle();
+    private static volatile UiSyncChannel uiSyncChannel;
+    private static volatile ClusterSink clusterSink;
+    private static void retireAuxiliary(){
+        UiSyncChannel ui=uiSyncChannel;if(ui!=null)ui.retireStale();
+        ClusterSink cluster=clusterSink;if(cluster!=null)cluster.retireStale();
+    }
     static CarPlayMedia media;
     public static boolean videoAllowed() { return false; } // AirPlay is archived research, not a 1.0 feature.
 
@@ -283,11 +289,11 @@ public final class CpClimate extends ModEntry {
             }
             m.log("[climate] reader and both vehicle-state lanes started");
             // the Ultra experiment: the virtual cluster's video goes here and is thrown away
-            if (cluster) new ClusterSink(log).start();
+            if(cluster){clusterSink=new ClusterSink(log);clusterSink.start();}
             // Experimental video and iAP source retained for isolated future research.
             // the uiSync experiment: the theme's layout/palette channel, answered by UiSync
             // Bootstrap the known Modular layout; palette selection is still subject to asset verification.
-            if (uiSync) new UiSyncChannel(dir, log, UiSync.layout("Modular")).start();
+            if(uiSync){uiSyncChannel=new UiSyncChannel(dir,log,UiSync.layout("Modular"));uiSyncChannel.start();}
         }
         MethodHook copy = new MethodHook() {
             @Override
@@ -303,6 +309,7 @@ public final class CpClimate extends ModEntry {
                     sessionActive = false;
                     sessionGeneration++;
                     VsChannel.publishEpoch(sessionGeneration,false);
+                    retireAuxiliary();
                     if (media != null) media.ended(p.thisObject);
                     diagnostic.endObserved("DiPO finalization callback; initiating cause unknown");
                     m.log("[session] finalized");
@@ -322,6 +329,7 @@ public final class CpClimate extends ModEntry {
                     sessionStartedElapsed=android.os.SystemClock.elapsedRealtime();
                     sessionActive = true;
                     VsChannel.publishEpoch(sessionGeneration,true);
+                    retireAuxiliary();
                     diagnostic.start(sessionGeneration);
                     diagnostic.owned(VsChannel.currentEpoch(),"[projection-lifecycle] start transport_raw="+callbackInt(p.args));
                     if (media != null) media.started(p.thisObject);
@@ -366,6 +374,7 @@ public final class CpClimate extends ModEntry {
             synchronized(lifecycle){
                 Object old=lifecycle.clear();
                 sessionActive=false;sessionGeneration++;VsChannel.publishEpoch(sessionGeneration,false);
+                retireAuxiliary();
                 if(media!=null&&old!=null)media.ended(old);
                 NcpuDiagnostics d=diagnostics;if(d!=null)d.finish("mod disabled");
             }
