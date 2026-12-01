@@ -148,7 +148,9 @@ final class K5Vehicle extends Thread implements VehiclePage.Listener {
                     if(enabled()&&bose.supported())fresh.put("bose.centerpoint",bose.refresh(current.connectionEpoch));
                     if(!SessionCommandQueue.current(current,state))continue;
                     Map<Long,Object> changed = page.update(current.connectionEpoch,fresh);
-                    if (enabled() && radio.available()) changed.putAll(radio.refreshFm());
+                    // Launch activity availability gates the shortcut only, not
+                    // the independently verified native tuner/metadata backend.
+                    if(enabled())changed.putAll(radio.refreshFm(current.connectionEpoch));
                     if (SessionCommandQueue.current(current,state) && !changed.isEmpty())
                         lanes[1].deliverOwned(current,current.fromCar(changed));
                 }

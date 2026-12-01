@@ -51,15 +51,39 @@ final class SxmCatalogBridge {
             }
             try{
                 final Field title=field(channel,"mTitle",String.class),artist=field(channel,"mArtist",String.class);
+                // Firmware getter getCurrentChannelNumber is a single optimized
+                // int field read; retain raw number only as observation.
+                // getCurrentTunedChannelNumber performs additional calls, so do
+                // not invoke it on the OEM callback thread.
+                final Field[] numberFields=new Field[3];
+                try{
+                    numberFields[0]=field(listener,"this$0",Hooks.findClass("com.hkmc.av.app.radiona.SXMRadioAppService",cl));
+                    numberFields[1]=field(numberFields[0].getType(),"mCurrentChannel",channel);
+                    numberFields[2]=field(numberFields[0].getType(),"mCurrentChannelNumber",int.class);
+                }catch(Throwable ignored){
+                    // Optional number evidence must not disable live metadata.
+                    java.util.Arrays.fill(numberFields,null);
+                }
                 if(Hooks.findMethodExact(listener,"onCurrentChannelUpdated",channel).getReturnType()!=void.class)return;
                 Hooks.findAndHookMethod(listener,"onCurrentChannelUpdated",channel,new MethodHook(){
                     @Override protected void afterHookedMethod(Param p){
                         try{
                             if(!enabled(m)||!channel.isInstance(p.args[0]))return;
                             Object row=p.args[0];
-                            send(m,context,new Intent(ACTION).putExtra("liveId",id.getInt(row))
+                            Intent event=new Intent(ACTION).putExtra("liveId",id.getInt(row))
                                 .putExtra("liveService",service.getInt(row)).putExtra("liveName",SxmCatalog.bounded((String)name.get(row)))
-                                .putExtra("liveTitle",SxmCatalog.bounded((String)title.get(row))).putExtra("liveArtist",SxmCatalog.bounded((String)artist.get(row))));
+                                .putExtra("liveTitle",SxmCatalog.bounded((String)title.get(row))).putExtra("liveArtist",SxmCatalog.bounded((String)artist.get(row)));
+                            try{
+                                if(numberFields[0]==null)throw new IllegalStateException("number observation unavailable");
+                                Field outer=numberFields[0],currentChannel=numberFields[1],currentNumber=numberFields[2];
+                                Object app=outer.get(p.thisObject),current=currentChannel.get(app);
+                                if(channel.isInstance(current)&&id.getInt(current)==id.getInt(row)&&service.getInt(current)==service.getInt(row)){
+                                    int number=currentNumber.getInt(app);
+                                    if(number>=0&&currentChannel.get(app)==current&&currentNumber.getInt(app)==number)
+                                        event.putExtra("displayNumber",number);
+                                }
+                            }catch(Throwable ignored){}
+                            send(m,context,event);
                         }catch(Throwable ignored){}
                     }
                 });

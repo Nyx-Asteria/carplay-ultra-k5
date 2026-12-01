@@ -22,7 +22,7 @@ final class SxmLive {
         artAt=at;artwork=image.clone();return true;
     }
     synchronized void publish(java.util.Map<Long,Object> values,long g,int i,SxmCatalog.Row row){
-        if(g!=generation||i!=id||received<0||(row!=null&&service!=row.service))return;
+        if(g!=generation||i!=id||received<0||row==null||row.id!=id||!row.eligible()||service!=row.service)return;
         if(!title.isEmpty())values.put(4355L,title);
         else if(!name.isEmpty())values.put(4355L,name);
         values.put(4356L,artist);

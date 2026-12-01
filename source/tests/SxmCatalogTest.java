@@ -24,6 +24,13 @@ public final class SxmCatalogTest{
         check(live.receive(1,10,900,"Station","Song","Artist",40006,40007),"matching current channel");
         Map<Long,Object> values=new HashMap<Long,Object>();live.publish(values,1,10,a);
         check("Song".equals(values.get(4355L))&&"Artist".equals(values.get(4356L)),"live metadata separate from catalog");
+        values.clear();live.publish(values,1,10,null);
+        check(values.isEmpty(),"no uncorrelated live metadata");
+        live.publish(values,1,10,new SxmCatalog.Row(11,900,1,0,"Different"));
+        check(values.isEmpty(),"different ID cannot authorize metadata");
+        live.publish(values,1,10,new SxmCatalog.Row(10,900,0,0,"Denied"));
+        check(values.isEmpty(),"ineligible catalog cannot authorize metadata");
+        check(DiagnosticEvent.from("[radio-sxm] opaqueID=10 serviceID=900 display_number=25")!=null,"numeric association retained");
         byte[] png={(byte)137,80,78,71,13,10,26,10};
         check(!live.artwork(1,10,null,png,40007,40008),"art requires current catalog");
         check(!live.artwork(1,11,b,png,40007,40008),"foreign channel art rejected");
