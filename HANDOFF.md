@@ -157,3 +157,6 @@ Updated 2026-11-30. Owner approved reconstruction scope and start. Repository re
 5. Final migration and dependency validation, exact staged recipe rebuild, native range/firmware checks, permanent signing and parked vehicle acceptance before stable release. No public RC train.
 
 Progress: commits 1–21 CI green; commit 22 native/Java passed, external HTTP 429, commit 23 and 24 full CI green; artwork, page ownership and lifecycle checkpoints green; stable settings/research CI green; scaling-only and frozen companion CI green; RDS/HD CI passed 46536028297; native/privacy checkpoint amended; no vehicle validation. Implementation, automated CI, vehicle validation tracked separately. No NCPU vehicle validation.
+
+## Permanent signing migration
+Shared author UUID e3d2f300-2896-8a8b-ad51-107fa116267d replaces d515981b-afc8-8230-ae0f-62d32de366bc. No NCPU package build or release authorized. Existing companion pins are historical frozen inputs pending new signed builds; do not build NCPU or assemble a bundle from this lock until those builds are verified and the lock refreshed.

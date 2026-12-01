@@ -101,7 +101,7 @@ jobs:
           printf '%s' "$MOD_KEY" | base64 -d > "$work/author"
           printf '%s' "$MOD_KEY_PUB" | base64 -d > "$work/author.pub"
           unset MOD_KEY MOD_KEY_PUB
-          bash source/tools/verify-signer.sh "$PWD/out/sdk" "$work/author" "d515981b-afc8-8230-ae0f-62d32de366bc"
+          bash source/tools/verify-signer.sh "$PWD/out/sdk" "$work/author" "e3d2f300-2896-8a8b-ad51-107fa116267d"
       - name: Verify separate persistent Comfort APK keystore
         if: github.event_name == 'workflow_dispatch' && inputs.verify_permanent
         env:
