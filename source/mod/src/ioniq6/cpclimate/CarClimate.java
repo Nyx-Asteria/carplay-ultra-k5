@@ -337,7 +337,8 @@ final class CarClimate extends Thread implements VehicleState.Car {
         while (true) {
             try {
                 Thread.sleep(PERIOD_MS);
-                VehicleState vs = state[0];
+                VehicleState vs;
+                synchronized (state) { vs = state[0]; }
                 if (vs == null || !(lanes[0].isOpen() || lanes[1].isOpen())) continue;
                 ClimateMap.Reading r = read();
                 if (r == null) continue;
@@ -347,7 +348,8 @@ final class CarClimate extends Thread implements VehicleState.Car {
                     out.log("CAR " + describe(r));
                     last = seen;
                 }
-                lanes[1].deliver(vs.fromCar(values));
+                if (VsChannel.epochCurrent(vs.connectionEpoch))
+                    lanes[1].deliverOwned(vs,vs.fromCar(values));
                 failures = 0;
             } catch (Throwable t) {
                 datc = null;

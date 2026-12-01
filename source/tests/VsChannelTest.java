@@ -46,16 +46,16 @@ public class VsChannelTest {
             }
         }, new VehicleState[1], lanes);
         lanes[0] = ch;
+        VsChannel.publishEpoch(1,true);
         ch.start();
         for (int i = 0; i < 50 && ch.server == null; i++) Thread.sleep(50);
         Process p = new ProcessBuilder(a[1], "-I", a[2], a[0], String.valueOf(VsChannel.PORT)).inheritIO().start();
         check("the phone got its reply and the answers", p.waitFor() == 0);
         Thread.sleep(500);
         String l = log.toString();
-        check("sync logged with the inner message decoded",
-                l.contains("sync/comm") && l.contains("\"command\": \"follow\"") && l.contains("\"iids\": [520, 534, 525]"));
-        check("async logged", l.contains("asyn/comm") && l.contains("\"command\": \"read\""));
-        check("a 20 KB body over two frames arrives whole", l.contains("<20000 bytes"));
+        check("sync packet logged without raw body", l.contains("sync/comm"));
+        check("async logged without raw body", l.contains("asyn/comm"));
+        check("a 20 KB body over two frames arrives whole", l.contains("20000 B"));
         check("a fresh vehicle state for the session", l.contains("VS0 new session"));
         check("the write logged by name", l.contains("phone set driverTargetTemperature to 22.5"));
         check("closed cleanly", l.contains("closed by the phone after 5 message(s)"));

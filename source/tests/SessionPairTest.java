@@ -18,6 +18,8 @@ public class SessionPairTest {
             }
         };
         int fails = 0;
+        VsChannel.publishEpoch(1,true);
+        final VsChannel.Epoch epoch=VsChannel.currentEpoch();
         for (int round = 0; round < 500; round++) {
             final VehicleState[] state = new VehicleState[1];
             VsChannel[] lanes = new VsChannel[2];
@@ -36,8 +38,7 @@ public class SessionPairTest {
                         } catch (InterruptedException e) {
                             return;
                         }
-                        ch.startSession();
-                        seen[l] = state[0];
+                        seen[l] = ch.startSession(epoch);
                     }
                 };
                 t[lane].start();
@@ -50,14 +51,22 @@ public class SessionPairTest {
         final VehicleState[] state = new VehicleState[1];
         VsChannel[] lanes = new VsChannel[2];
         for (int lane = 0; lane < 2; lane++) lanes[lane] = new VsChannel(lane, dir, quiet, state, lanes);
-        lanes[0].startSession();
-        VehicleState first = state[0];
-        first.startedAt -= VsChannel.SESSION_PAIRING_MS + 1;
-        lanes[1].startSession();
-        boolean fresh = state[0] != first;
-        System.out.println((fresh ? "ok   " : "FAIL ") + "a lane connecting after the pairing window starts a fresh session");
-        if (!fresh) fails++;
-        System.out.println(fails == 0 ? "ALL OK" : "FAILED");
+        VehicleState first=lanes[0].startSession(epoch);
+        first.startedAt -= 60000;
+        if (lanes[1].startSession(epoch)!=first) fails++;
+        if (lanes[0].startSession(epoch)!=first) fails++;
+        VsChannel.publishEpoch(2,false);
+        VsChannel.Epoch idle=VsChannel.currentEpoch();
+        if (lanes[1].startSession(epoch)!=null) fails++;
+        VsChannel.publishEpoch(3,true);
+        VsChannel.Epoch next=VsChannel.currentEpoch();
+        if (VsChannel.resolveEpoch(idle,next)!=next || VsChannel.resolveEpoch(epoch,next)!=null) fails++;
+        if (lanes[0].startSession(next)==first || state[0]==null) fails++;
+        if (lanes[1].startSession(next)!=state[0]) fails++;
+        VsChannel.publishEpoch(4,false);
+        VsChannel.publishEpoch(5,true);
+        if (VsChannel.resolveEpoch(idle,VsChannel.currentEpoch())!=null) fails++;
+        System.out.println("Delayed second lane, same-lane reconnect, finalized epoch and new-session cases: "+(fails==0?"PASS":"FAIL"));
         System.exit(fails == 0 ? 0 : 1);
     }
 }

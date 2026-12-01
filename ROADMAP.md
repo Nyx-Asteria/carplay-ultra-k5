@@ -5,7 +5,7 @@ Target 2022 Kia K5 EX USA DL322 Gen5W_M, Android 4.4.2 ARMv7, 1920x720, firmware
 |---|---:|---|
 | Source audit | 10% | Provenance and per-subsystem decision |
 | Repository/NWP integration | 10% | New ID safe migration, verified API v2 and single serializer |
-| Projection/Ultra Sidebars | 20% | Fresh and existing pairing, Classic fallback, reconnect, native apps, Siri, virtual cluster |
+| Projection/Ultra Sidebars | 20% | Fresh and existing pairing, Classic fallback, reconnect, native apps, Siri, virtual cluster; P1 exit-to-native projection-loss investigation |
 | Climate/vehicle | 15% | RC5 known-good behavior, driver/passenger seats and temps, physical feedback, vehicle shortcuts |
 | Independent volume | 10% | Classic, Ultra no sidebars, full Ultra; native UI outside CarPlay, safe fallback |
 | Radio/audio/Bose | 20% | Preserve tuning/seek/source switch, restore FM metadata, discovery, correct SXM ID mapping/metadata, HD and Bose |
@@ -17,3 +17,5 @@ Owner correction: RC5-era behavior was preferred; later radio and SXM source swi
 Theme feature freeze: sidebars and known-good negotiation are release priorities; no new wallpaper/theme functionality in 1.0.0. Research permitted outside production. FileTransfer relocates from WCP to NCPU research, default inactive, no unknown capabilities. AirPlay final implementation insufficiently tested, preserve for isolated internal tests with Park interlock. Shared INFO ownership future 1.1 coordination; PPS standalone must remain independent.
 
 Release gate: exact NWP contract, no overlapping recipes, all advertised controls validated or withheld, Classic fallback, projection/reconnect, PPS/STBT, diagnostics USB export, privacy, signature and migration. No publication on this checkpoint. Maintain permanent author UUID d515981b-afc8-8230-ae0f-62d32de366bc. 
+
+High-priority cross-package investigation: projection loss with inactive iPhone media, native audio or silence. Test navigation-only traffic, correlate NCPU/NWP/STBT diagnostics and isolate teardown initiator. See [investigation](docs/projection-loss-investigation.md). No unverified idle workaround; no version rename.

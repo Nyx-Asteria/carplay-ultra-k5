@@ -286,9 +286,10 @@ public final class CpClimate extends ModEntry {
             @Override
             protected void afterHookedMethod(Param p) {
                 sessionActive = false;
+                sessionGeneration++;
+                VsChannel.publishEpoch(sessionGeneration,false);
                 if (media != null) media.ended(p.thisObject);
                 VideoMessages.stopEngine("session finalized");
-                sessionGeneration++;
                 m.log("[session] finalized");
                 copyLater(COPY_DELAY_MS);
             }
@@ -298,6 +299,7 @@ public final class CpClimate extends ModEntry {
             protected void afterHookedMethod(Param p) {
                 sessionGeneration++;
                 sessionActive = true;
+                VsChannel.publishEpoch(sessionGeneration,true);
                 if (media != null) media.started(p.thisObject);
                 m.log("[session] started generation=" + sessionGeneration);
                 IapBridge.carPlay = p.thisObject;
@@ -335,7 +337,7 @@ public final class CpClimate extends ModEntry {
     }
 
     @Override public void onEnabled(ModContext m, boolean enabled) {
-        if (!enabled) { theme.unregister(m); sessionActive = false; sessionGeneration++; VideoMessages.stopEngine("mod disabled"); }
+        if (!enabled) { sessionActive = false; sessionGeneration++; VsChannel.publishEpoch(sessionGeneration,false); theme.unregister(m); VideoMessages.stopEngine("mod disabled"); }
         m.log("[runtime] enabled=" + enabled + "; restart required to change advertised capabilities");
     }
 

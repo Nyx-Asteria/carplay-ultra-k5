@@ -58,8 +58,9 @@ final class VehicleState {
 
     final VsChannel.Log out;
     volatile Car car;
-    /** when the session that made this state started (the second lane joins within VsChannel.SESSION_PAIRING_MS) */
+    /** Diagnostic creation time; the projection epoch, not time, binds both lanes. */
     volatile long startedAt;
+    volatile VsChannel.Epoch connectionEpoch;
     private final Map<Long, Long> heldSince = new HashMap<Long, Long>();
     // (1.1.2-1.1.5 held back the echo of cooling writes, testing a drawing-delay theory; 2026-11-11 a level set
     // from the car's own screen showed the same extra dot, so it was an offset, and the held echo made the button
