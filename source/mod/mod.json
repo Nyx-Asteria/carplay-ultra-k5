@@ -24,7 +24,9 @@
       "dipo.carplay.session_started": "observe",
       "dipo.carplay.session_finalized": "observe",
       "framework.hkmc_loader.automotive_service": "observe",
-      "framework.window_manager_service.intercept_key": "observe"
+      "framework.window_manager_service.intercept_key": "observe",
+      "dipo.carplay.screen_timeout": "observe",
+      "dipo.carplay.decode_failure": "observe"
     },
     "native": {
       "libCarPlayCore.so": [

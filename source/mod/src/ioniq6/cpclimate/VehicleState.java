@@ -997,7 +997,7 @@ final class VehicleState {
                 Long iid = OpackCodec.asLong(e.getKey());
                 if (iid != null && writable.contains(iid) && page.owns(iid)) pageWrites.put(iid, e.getValue());
             }
-            for (Map.Entry<Long, Object> e : page.phoneWrote(pageWrites).entrySet()) {
+            for (Map.Entry<Long, Object> e : page.phoneWrote(connectionEpoch,pageWrites).entrySet()) {
                 values.put(e.getKey(), e.getValue());
                 if (followed.contains(e.getKey())) changed.put(e.getKey(), e.getValue());
             }

@@ -116,6 +116,10 @@ jobs:
           mkdir -p out/tests/session-pair
           java -cp "out/tests:$CP" ioniq6.cpclimate.SessionPairTest out/tests/session-pair
           java -cp "out/tests:$CP" ioniq6.cpclimate.VehicleDeliveryOwnershipTest
+          javac --release 8 -cp "$CP" -d out/tests source/tests/VehiclePageOwnershipTest.java
+          java -cp "out/tests:$CP" ioniq6.cpclimate.VehiclePageOwnershipTest
+          javac --release 8 -cp "$CP" -d out/tests source/tests/ProjectionLifecycleTest.java
+          java -cp "out/tests:$CP" ioniq6.cpclimate.ProjectionLifecycleTest
           javac --release 8 -cp "$CP" -d out/tests source/tests/SessionCommandQueueTest.java
           java -cp "out/tests:$CP" ioniq6.cpclimate.SessionCommandQueueTest
           javac --release 8 -cp "$CP" -d out/tests source/tests/AudioFeedbackTest.java

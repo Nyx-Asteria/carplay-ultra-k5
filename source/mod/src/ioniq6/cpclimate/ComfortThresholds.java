@@ -17,6 +17,7 @@ final class ComfortThresholds {
     final VsChannel.Log log;
     final boolean installed;
     private Bundle latest;
+    private VsChannel.Epoch latestOwner;
     private boolean failed;
     ComfortThresholds(Context context, ModContext mod, VsChannel.Log log) {
         this.context = context; this.mod = mod; this.log = log;
@@ -45,9 +46,14 @@ final class ComfortThresholds {
         for (String key: IDS) if (!b.containsKey(key)) throw new IllegalStateException("missing threshold");
         return b;
     }
-    void refresh(Map<String,Object> fresh) {
+    void refresh(Map<String,Object> fresh,VsChannel.Epoch owner) {
+        if(!VsChannel.epochCurrent(owner))return;
+        latestOwner=null;
         try {
-            latest = read("get", null, null);
+            Bundle next=read("get", null, null);
+            if(!VsChannel.epochCurrent(owner)){latest=null;return;}
+            latest=next;
+            latestOwner=owner;
             if (failed) log.log("[comfort] threshold bridge recovered");
             failed = false;
         } catch (Exception e) {
@@ -57,8 +63,8 @@ final class ComfortThresholds {
         }
         for (String id: IDS) fresh.put("comfort."+id, latest == null ? VehiclePage.NONE : latest.getInt(id)+(latest.getBoolean("metric") ? " °C" : " °F"));
     }
-    void adjust(String command) {
-        if (!enabled() || !CpClimate.sessionActive || latest == null) return;
+    void adjust(String command,VsChannel.Epoch owner) {
+        if (!enabled() || !VsChannel.epochCurrent(owner) || latest == null || latestOwner!=owner) return;
         for (String id: IDS) {
             int delta = command.equals("comfort."+id+".plus") ? 1 : command.equals("comfort."+id+".minus") ? -1 : 0;
             if (delta == 0) continue;
@@ -66,7 +72,10 @@ final class ComfortThresholds {
                 Bundle args = new Bundle();
                 args.putInt("delta", delta);
                 args.putBoolean("metric", latest.getBoolean("metric"));
-                latest = read("adjust", id, args);
+                if(!VsChannel.epochCurrent(owner))return;
+                Bundle next=read("adjust", id, args);
+                if(!VsChannel.epochCurrent(owner)){latest=null;latestOwner=null;return;}
+                latest=next;
                 log.log("[comfort] confirmed " + id + "=" + latest.getInt(id));
             } catch (Exception e) { latest=null; log.log("[comfort] adjustment refused: "+e.getClass().getSimpleName()); }
             return;

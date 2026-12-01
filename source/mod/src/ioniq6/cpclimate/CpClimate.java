@@ -66,6 +66,7 @@ public final class CpClimate extends ModEntry {
     private static volatile NcpuDiagnostics diagnostics;
     static volatile long sessionStartedElapsed=-1;
     static volatile boolean sessionActive;
+    private static final ProjectionLifecycle lifecycle=new ProjectionLifecycle();
     static CarPlayMedia media;
     public static boolean videoAllowed() { return VideoUi.enabled && sessionActive && ParkedVideo.allowed(); }
 
@@ -249,7 +250,7 @@ public final class CpClimate extends ModEntry {
                                 try { khz = Long.valueOf((String)params.get("identifier")); }
                                 catch (NumberFormatException ignored) {}
                             }
-                            if (khz == null || !("FM".equals(source) ? radio.selectAndTuneFm(khz) : radio.tuneFm(khz)))
+                            if (khz == null || !("FM".equals(source) ? radio.selectAndTuneFm(khz,generation) : radio.tuneFm(khz,generation)))
                                 log.log("[radio] tune refused: invalid frequency or inactive FM");
                             return;
                         }
@@ -257,11 +258,11 @@ public final class CpClimate extends ModEntry {
                             if (radio == null || !(value instanceof java.util.Map)) return;
                             Object source = ((java.util.Map<?,?>) value).get("identifier");
                             if ("FM".equals(source)) {
-                                if (!radio.selectFm()) log.log("[radio] FM selection refused");
+                                if (!radio.selectFm(generation)) log.log("[radio] FM selection refused");
                             } else if ("SXM".equals(source)) {
                                 if(!radio.selectSxm(generation))log.log("[radio-sxm] source selection refused");
                             } else {
-                                radio.cancelPendingTune();
+                                radio.cancelPendingTune(generation);
                                 log.log("[radio] unsupported source selection");
                             }
                             return;
@@ -269,8 +270,8 @@ public final class CpClimate extends ModEntry {
                         // Native satellite audio must never forward keys to phone media.
                         if (radio != null && radio.sxmSelected()) return;
                         if (radio != null && radio.fmSelected()) {
-                            if ("nextItem".equals(name)) { radio.seekFm(true); return; }
-                            if ("previousItem".equals(name)) { radio.seekFm(false); return; }
+                            if ("nextItem".equals(name)) { radio.seekFm(true,generation); return; }
+                            if ("previousItem".equals(name)) { radio.seekFm(false,generation); return; }
                             // FM playback controls must not accidentally control the phone.
                             return;
                         }
@@ -300,30 +301,71 @@ public final class CpClimate extends ModEntry {
         MethodHook copy = new MethodHook() {
             @Override
             protected void afterHookedMethod(Param p) {
-                sessionActive = false;
-                sessionGeneration++;
-                VsChannel.publishEpoch(sessionGeneration,false);
-                if (media != null) media.ended(p.thisObject);
-                VideoMessages.stopEngine("session finalized");
-                diagnostic.endObserved("DiPO finalization callback; initiating cause unknown");
-                m.log("[session] finalized");
+                synchronized(lifecycle){
+                    if(!sessionActive||!lifecycle.end(p.thisObject)){
+                        diagnostic.lifecycle("DiPO finalization ignored; inactive or different service");
+                        return;
+                    }
+                    // Capture only the raw callback argument. It is not established
+                    // as a teardown reason or unique session identifier.
+                    diagnostic.owned(VsChannel.currentEpoch(),"[projection-lifecycle] finalization raw="+callbackInt(p.args));
+                    sessionActive = false;
+                    sessionGeneration++;
+                    VsChannel.publishEpoch(sessionGeneration,false);
+                    if (media != null) media.ended(p.thisObject);
+                    if(IapBridge.carPlay==p.thisObject)IapBridge.carPlay=null;
+                    VideoMessages.stopEngine("session finalized");
+                    diagnostic.endObserved("DiPO finalization callback; initiating cause unknown");
+                    m.log("[session] finalized");
+                }
             }
         };
         m.hook(app.classLoader, "dipo.carplay.session_started", new MethodHook() {
             @Override
             protected void afterHookedMethod(Param p) {
-                sessionGeneration++;
-                sessionStartedElapsed=android.os.SystemClock.elapsedRealtime();
-                sessionActive = true;
-                VsChannel.publishEpoch(sessionGeneration,true);
-                diagnostic.start(sessionGeneration);
-                if (media != null) media.started(p.thisObject);
-                m.log("[session] started generation=" + sessionGeneration);
-                IapBridge.carPlay = p.thisObject;
-                VideoUi.install(p.thisObject, app.classLoader);
+                synchronized(lifecycle){
+                    if(!m.enabled()||p.thisObject==null)return;
+                    if(sessionActive)diagnostic.lifecycle(lifecycle.owns(p.thisObject)
+                            ?"DiPO start while active; same service (new generation retained)"
+                            :"DiPO start while active; replacement service");
+                    if(!lifecycle.start(p.thisObject))return;
+                    sessionGeneration++;
+                    sessionStartedElapsed=android.os.SystemClock.elapsedRealtime();
+                    sessionActive = true;
+                    VsChannel.publishEpoch(sessionGeneration,true);
+                    diagnostic.start(sessionGeneration);
+                    diagnostic.owned(VsChannel.currentEpoch(),"[projection-lifecycle] start transport_raw="+callbackInt(p.args));
+                    if (media != null) media.started(p.thisObject);
+                    m.log("[session] started generation=" + sessionGeneration);
+                    IapBridge.carPlay = p.thisObject;
+                    VideoUi.install(p.thisObject, app.classLoader);
+                }
             }
         });
         m.hook(app.classLoader, "dipo.carplay.session_finalized", copy);
+        if(diagnostic.captureEnabled()){
+            // Mapped HMG-API 1.1.0 observation points only; never alter the OEM result.
+            try{
+                m.hook(app.classLoader,"dipo.carplay.screen_timeout",new MethodHook(){
+                    @Override protected void afterHookedMethod(Param p){
+                        synchronized(lifecycle){
+                            if(sessionActive&&lifecycle.owns(p.thisObject))
+                                diagnostic.owned(VsChannel.currentEpoch(),"[projection-lifecycle] screen timeout observed");
+                        }
+                    }
+                });
+            }catch(Throwable t){diagnostic.lifecycle("DiPO screen timeout observation hook unavailable");}
+            try{
+                m.hook(app.classLoader,"dipo.carplay.decode_failure",new MethodHook(){
+                    @Override protected void afterHookedMethod(Param p){
+                        synchronized(lifecycle){
+                            if(sessionActive&&lifecycle.owns(p.thisObject))
+                                diagnostic.owned(VsChannel.currentEpoch(),"[projection-lifecycle] decode_failure raw="+callbackInt(p.args));
+                        }
+                    }
+                });
+            }catch(Throwable t){diagnostic.lifecycle("DiPO decoder observation hook unavailable");}
+        }
         // Private K5 experiment: exact DiPO fingerprint and presentation-only method.
         // Low-level hook is outside HookPlan; retain OEM behavior on any uncertainty.
         if (app.context != null && "edc6f75f5ccf79b63dc85a0902b63d91".equals(ModContext.md5("/system/app/HKMC_DiPO.odex"))) {
@@ -352,8 +394,22 @@ public final class CpClimate extends ModEntry {
         m.log("M4 in " + app.processName + "; restart-count guard removed");
     }
 
+    static int callbackInt(Object[] args){
+        return args!=null&&args.length==1&&args[0] instanceof Integer?(Integer)args[0]:Integer.MIN_VALUE;
+    }
+
     @Override public void onEnabled(ModContext m, boolean enabled) {
-        if (!enabled) { sessionActive = false; sessionGeneration++; VsChannel.publishEpoch(sessionGeneration,false); theme.unregister(m); VideoMessages.stopEngine("mod disabled"); NcpuDiagnostics d=diagnostics;if(d!=null)d.finish("mod disabled"); }
+        if (!enabled) {
+            synchronized(lifecycle){
+                Object old=lifecycle.clear();
+                sessionActive=false;sessionGeneration++;VsChannel.publishEpoch(sessionGeneration,false);
+                if(media!=null&&old!=null)media.ended(old);
+                IapBridge.carPlay=null;
+                VideoMessages.stopEngine("mod disabled");
+                NcpuDiagnostics d=diagnostics;if(d!=null)d.finish("mod disabled");
+            }
+            theme.unregister(m);
+        }
         m.log("[runtime] enabled=" + enabled + "; restart required to change advertised capabilities");
     }
 
