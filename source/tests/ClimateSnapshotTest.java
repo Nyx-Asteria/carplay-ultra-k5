@@ -16,6 +16,14 @@ public final class ClimateSnapshotTest {
         trace.accepted(0,8,2,1,200);
         check(trace.observeSample(0,8,1,199,210)==null,"pre-command poll not confirmation");
         check(trace.observeSample(0,8,1,201,220).text.contains("BCM matched"),"post-command poll confirms");
+        VsChannel.publishEpoch(10,true);
+        VsChannel.Epoch firstOwner=VsChannel.currentEpoch();
+        CarClimate.UnitObservation observed=new CarClimate.UnitObservation(firstOwner,ClimateMap.CELSIUS,100);
+        check(observed.forOwner(firstOwner,200)==ClimateMap.CELSIUS,"current unit");
+        check(observed.forOwner(firstOwner,3101)==-1,"expired unit");
+        check(observed.forOwner(firstOwner,99)==-1,"future unit");
+        VsChannel.publishEpoch(11,true);
+        check(observed.forOwner(VsChannel.currentEpoch(),200)==-1&&observed.forOwner(firstOwner,200)==-1,"replacement invalidates unit");
         System.out.println("ClimateSnapshotTest passed");
     }
 }
