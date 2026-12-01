@@ -564,20 +564,55 @@ static int add_alt_display(CF info, int themed) {
  * (-1: none), or -2 if vehicleStateProtocolInfo didn't parse */
 static CF vspi_from_file(void);   /* below, with the file helpers */
 
-static CFIndex add_additions(CF info, CF into, int cluster) {
-    int err = 0;
-    /* the Java side's description (cp-climate's accessories, as the vehicle state channel has them), or LIVI's */
+/* Only the host fixture and offline diagnostic variant may use the embedded
+ * reference description. Production must never silently advertise full LIVI
+ * capabilities when the configured Java schema is missing or corrupt. */
+static int require_dynamic_schema(void) {
+#if defined(CPC_HOST_TEST)
+    return read_number(DIR "cpc-test-strict-schema") == 1;
+#elif CPC_DIAG
+    return 0;
+#else
+    return 1;
+#endif
+}
+
+static CF load_schema(void) {
     CF vspi = vspi_from_file();
-    if (!vspi) vspi = FN(T_CFBinaryPlistV0CreateWithData, CF (*)(const void *, unsigned long, int *))(
-        cpc_vspi, VSPI_LEN, &err);
-    if (!vspi) {
-        LOG("### cp-climate: vehicleStateProtocolInfo didn't parse: %d\n", err);
-        return -2;
+    if (vspi) return vspi;
+    if (require_dynamic_schema()) {
+        LOG("### cp-climate: dynamic vehicleStateProtocolInfo unavailable; OEM negotiation retained\n");
+        return 0;
     }
+#if defined(CPC_HOST_TEST) || CPC_DIAG
+    int err = 0;
+    vspi = FN(T_CFBinaryPlistV0CreateWithData, CF (*)(const void *, unsigned long, int *))(
+        cpc_vspi, VSPI_LEN, &err);
+    if (!vspi) LOG("### cp-climate: vehicleStateProtocolInfo didn't parse: %d\n", err);
+#endif
+    return vspi;
+}
+
+static int schema_available(void) {
+    if (!require_dynamic_schema()) return 1;
+    CF vspi = vspi_from_file();
+    if (!vspi) return 0;
+    release(vspi);
+    return 1;
+}
+
+static CFIndex attach_additions(CF info, CF into, int cluster, CF vspi) {
     put(into, &K_vspi, vspi);
     if (!CPC_PANELS) return -1;
     return add_display_panels(info, into, cluster);
 }
+
+#if CPC_DIAG
+static CFIndex add_additions(CF info, CF into, int cluster) {
+    CF vspi = load_schema();
+    return vspi ? attach_additions(info, into, cluster, vspi) : -2;
+}
+#endif
 
 /* files in DiPO's own files folder (no libc here: plain system calls) */
 #ifndef DIR
@@ -666,12 +701,12 @@ static CF vspi_from_file(void) {
     CF v = len > 8 && len < VSPI_FILE_MAX
         ? FN(T_CFBinaryPlistV0CreateWithData, CF (*)(const void *, unsigned long, int *))(buf, (unsigned long)len, &err) : 0;
     FN(T_free, void (*)(void *))(buf);
-    if (v && (!is(v, T_CFDictionaryGetTypeID) || !get(v, &K_pluginConfigs))) {
+    if (v && (!is(v, T_CFDictionaryGetTypeID) || !is(get(v, &K_pluginConfigs), T_CFArrayGetTypeID))) {
         release(v);
         v = 0;
     }
     if (!v) {
-        LOG("### cp-climate: files/cpc-vspi.bplist not used (%d bytes, err %d); LIVI's description instead\n", (int)len, err);
+        LOG("### cp-climate: files/cpc-vspi.bplist not used (%d bytes, err %d)\n", (int)len, err);
         return 0;
     }
     LOG("cp-climate: vehicleStateProtocolInfo from files/cpc-vspi.bplist (%d bytes)\n", (int)len);
@@ -883,7 +918,9 @@ __attribute__((visibility("hidden"))) void cpc_info_hook(CF info) {
         LOG("cp-climate: /info left stock (test variant)\n");
         return;
     }
-    if (get(info, &K_vspi)) return;
+    if (!info || get(info, &K_vspi)) return;
+    CF vspi = load_schema();
+    if (!vspi) return;
     int pct = size_percent(), edge = dock_edge(), newer = newer_version(), extras = display_extras();
     int cluster = cluster_mode(), wide = widescreen_areas();
     if (newer) set(info, &K_sourceVersion, &K_liviVersion);
@@ -892,8 +929,7 @@ __attribute__((visibility("hidden"))) void cpc_info_hook(CF info) {
     int mode = ultra_mode();
     int ultra = mode && add_alt_display(info, mode == 2) ? mode : 0;
     if (ultra == 2 && livi_hid_mode()) add_livi_hid(info);
-    CFIndex panels = add_additions(info, info, cluster);
-    if (panels == -2) return;
+    CFIndex panels = attach_additions(info, info, cluster, vspi);
     add_features(info);
     add_video_playback(info);
     save_airplay(info);
@@ -936,6 +972,10 @@ __attribute__((visibility("hidden"))) void cpc_setup_hook(CF request, CF reply) 
     }
     if (!CPC_FEATURES) {
         LOG("cp-climate: SETUP reply left stock (test variant)\n");
+        return;
+    }
+    if (!schema_available()) {
+        LOG("cp-climate: SETUP dynamic schema unavailable; reply unchanged\n");
         return;
     }
     CF prior = get(reply, &K_enabledFeatures);
@@ -1021,8 +1061,9 @@ static void video_sender_start(void *session);   /* below, with the video stage 
 
 __attribute__((visibility("hidden"))) int cpc_stream_hook(void *session, CF stream, CF reply, long type) {
     if (!stream || !reply) return 0;
+    if (type != STREAM_ALT_SCREEN && type != STREAM_DATA) return 0;
+    if (!schema_available()) return 0;
     if (type == STREAM_ALT_SCREEN) return ultra_mode() ? alt_stream(reply) : 0;
-    if (type != STREAM_DATA) return 0;
     CF kind = get(stream, &K_clientTypeUUID);
     if (kind && (extra_features() & 1) && (equal(kind, &K_vpData) || equal(kind, &K_vpSettings) || equal(kind, &K_vpOverlay))) {
         int which = equal(kind, &K_vpData) ? 0 : equal(kind, &K_vpSettings) ? 1 : 2;

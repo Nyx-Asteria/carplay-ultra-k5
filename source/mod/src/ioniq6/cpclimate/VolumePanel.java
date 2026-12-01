@@ -29,6 +29,10 @@ final class VolumePanel {
     private static Handler worker;
     private static int hide = -1;
     private static long lastNotice;
+    /** Retain the saved RC5 preference key; now controls the whole volume feature. */
+    static boolean requested(ModContext mod) {
+        return mod.settingBoolean("suppress_stock_volume", true);
+    }
     static void zygote(final ModContext mod) {
         verifiedPanel = PANEL_MD5.equals(ModContext.md5("/system/framework/automotive-service.odex"));
         mod.hook(null, "framework.hkmc_loader.automotive_service", new MethodHook() {
@@ -43,7 +47,7 @@ final class VolumePanel {
                 installPresentationHooks(mod, context, p.getResult(), handler);
                 mod.hook(null, "framework.window_manager_service.intercept_key", new MethodHook() {
                     @Override protected void afterHookedMethod(Param key) {
-                        if (!mod.enabled() || !mod.settingBoolean("k5_integration", true)
+                        if (!mod.enabled() || !requested(mod)
                                 || key.args.length == 0 || !(key.args[0] instanceof KeyEvent)) return;
                         KeyEvent e = (KeyEvent)key.args[0];
                         if (!isVolume(e.getKeyCode()) || e.getAction() != KeyEvent.ACTION_DOWN) return;
@@ -83,14 +87,14 @@ final class VolumePanel {
                 @Override protected void beforeHookedMethod(Param p) {
                     try {
                         long now = android.os.SystemClock.elapsedRealtime();
-                        if (!VolumePanelPolicy.eligible(mod.enabled(), mod.settingBoolean("k5_integration", true),
-                                mod.settingBoolean("suppress_stock_volume", true), readyUntil, now)) return;
+                        if (!VolumePanelPolicy.eligible(mod.enabled(), verifiedPanel,
+                                requested(mod), readyUntil, now)) return;
                         Object dipo = context.getSystemService("dipo");
                         if (dipo == null) return;
                         Object stat = Points.call(null, "framework.dipo_manager.current_stat", dipo);
                         boolean connected = stat instanceof Number && ((Number)stat).intValue() == 1;
-                        if (!VolumePanelPolicy.suppress(mod.enabled(), mod.settingBoolean("k5_integration", true),
-                                mod.settingBoolean("suppress_stock_volume", true), readyUntil,
+                        if (!VolumePanelPolicy.suppress(mod.enabled(), verifiedPanel,
+                                requested(mod), readyUntil,
                                 android.os.SystemClock.elapsedRealtime(), connected, foreground(context))) return;
                         p.setResult(null);
                         if (now - lastNotice > 2000) {
@@ -138,7 +142,7 @@ final class VolumePanel {
     }
     static synchronized void onStockKey(final Context c, final CarAudio audio) {
         final ModContext mod = CpClimate.mod;
-        if (mod == null || !mod.enabled() || !mod.settingBoolean("k5_integration", true) || !mod.settingBoolean("suppress_stock_volume", true) || !audio.panelReady()) return;
+        if (mod == null || !mod.enabled() || !requested(mod) || !audio.panelReady()) return;
         if (worker == null) {
             hide = CarApi.code(CarAudio.IFACE, "hideVolumeDisplay", "(Z)V");
             if (hide < 0) { mod.log("[volume-panel] hide getter unavailable; stock panel retained"); return; }
@@ -147,7 +151,7 @@ final class VolumePanel {
         }
         final long generation = CpClimate.sessionGeneration;
         for (long delay : new long[]{90,250}) worker.postDelayed(new Runnable() { public void run() {
-            if (generation != CpClimate.sessionGeneration || !audio.panelReady() || !mod.settingBoolean("k5_integration", true) || !mod.settingBoolean("suppress_stock_volume", true) || !foreground(c)) return;
+            if (generation != CpClimate.sessionGeneration || !audio.panelReady() || !requested(mod) || !foreground(c)) return;
             Parcel data = Parcel.obtain(), reply = Parcel.obtain();
             try {
                 IBinder b = CarClimate.service(CarAudio.SERVICE);

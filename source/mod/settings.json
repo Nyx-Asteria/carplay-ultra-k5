@@ -6,15 +6,15 @@
       "type": "toggle",
       "default": true,
       "title": "K5 vehicle integration",
-      "description": "Climate, front seats, Vehicle app, Comfort, media, volume and radio shortcut. Restart required.",
+      "description": "Climate, front seats, Vehicle app, Comfort, media and radio shortcut. Volume panel is configured separately. Restart required.",
       "apply": "restart"
     },
     {
       "key": "suppress_stock_volume",
       "type": "toggle",
       "default": true,
-      "title": "Suppress stock volume popup",
-      "description": "Hide OEM volume presentation only while connected CarPlay is foreground and CPUL volume feedback is ready. Restart recommended.",
+      "title": "CarPlay Volume Panel",
+      "description": "Enable iOS volume feedback and hide the Kia popup only in foreground CarPlay when feedback is ready. Independent of Ultra, Sidebars and K5 Vehicle Integration. Off restores OEM volume presentation. Restart required.",
       "apply": "restart"
     },
     {
