@@ -42,6 +42,7 @@ final class K5Radio {
     private Object sxmTuner;
     private volatile boolean sxmActive,sxmAvailable;
     private volatile long sxmGeneration=-1;
+    private String lastSxmNumbers="";
 
     private void listenSxm(){
         if(!SxmCatalogBridge.enabled(mod))return;
@@ -58,8 +59,15 @@ final class K5Radio {
                         return;
                     }
                     if(i.hasExtra("liveId")){
-                        if(sxmSelected())sxmLive.receive(g,i.getIntExtra("liveId",-1),i.getIntExtra("liveService",-1),
-                                i.getStringExtra("liveName"),i.getStringExtra("liveTitle"),i.getStringExtra("liveArtist"),at,now);
+                        int id=i.getIntExtra("liveId",-1),service=i.getIntExtra("liveService",-1);
+                        if(sxmSelected()&&sxmLive.receive(g,id,service,
+                                i.getStringExtra("liveName"),i.getStringExtra("liveTitle"),i.getStringExtra("liveArtist"),at,now)){
+                            int number=i.getIntExtra("displayNumber",-1);
+                            if(number>=0){
+                                String sample="opaqueID="+id+" serviceID="+service+" display_number="+number;
+                                if(!sample.equals(lastSxmNumbers)){lastSxmNumbers=sample;log.log("[radio-sxm] "+sample);}
+                            }
+                        }
                         return;
                     }
                     int[] ids=i.getIntArrayExtra("ids"),services=i.getIntArrayExtra("services"),
@@ -77,8 +85,9 @@ final class K5Radio {
 
     boolean sxmSelected(){return sxmActive&&probeActive(sxmGeneration);}
     private void refreshSxm(java.util.Map<Long,Object> values,long g,int mode,int stream){
-        sxmActive=mode==4&&stream==41;sxmGeneration=g;sxmAvailable=false;
-        if(!SxmCatalogBridge.enabled(mod))return;
+        if(sxmGeneration!=g||mode!=4||stream!=41)lastSxmNumbers="";
+        sxmActive=mode==4&&stream==41;sxmGeneration=g;
+        if(!SxmCatalogBridge.enabled(mod)){sxmAvailable=false;return;}
         values.put(4131L,true);values.put(4133L,"");values.put(4134L,java.util.Collections.emptyList());
         sxmCatalog.prepare(g,CpClimate.sessionStartedElapsed);
         try{
@@ -178,7 +187,8 @@ final class K5Radio {
     }
 
     /** Read-only FM state; never change the OEM source merely because CarPlay connects. */
-    java.util.Map<Long,Object> refreshFm() {
+    java.util.Map<Long,Object> refreshFm(VsChannel.Epoch owner) {
+        if(!VsChannel.epochCurrent(owner))return java.util.Collections.emptyMap();
         java.util.Map<Long,Object> values = new java.util.LinkedHashMap<Long,Object>();
         values.put(4115L, true);
         values.put(4116L, "");
@@ -190,10 +200,11 @@ final class K5Radio {
         values.put(4358L,new byte[0]);
         values.put(4359L, 0L);
         values.put(4117L, ClimateMap.BLANK);
-        final long generation=CpClimate.sessionGeneration;
+        final long generation=owner.generation;
+        final long request=tuneRequest.get(),station=stationRequest.get();
         final boolean discovery=mod.settingBoolean("fm_discovery",false);
         catalog.prepare(generation,discovery);
-        if (!probeActive(generation)) { fmActive = false; fmGeneration=-1; catalog.reset(-1); return values; }
+        if (!probeActive(generation))return java.util.Collections.emptyMap();
         try {
             if (!"7c99638e39c369c45fab9c485b103cf0".equals(ModContext.md5("/system/framework/automotive.odex"))) { fmActive = false; return values; }
             if (fmTuner == null) fmTuner = service(serviceName("RADIO_SERVICE"), RADIO_IFACE);
@@ -202,11 +213,14 @@ final class K5Radio {
             int mode = readInt(fmAudio, CarAudio.IFACE, "getAudioMode");
             int stream = readInt(fmAudio, CarAudio.IFACE, "getCurStreamType");
             // RC4 observed FM mode 2 / stream 38, AM mode 1 / stream 39.
-            if (!probeActive(generation)) { fmActive=false; fmGeneration=-1; return values; }
+            if(!current(generation,request,station))return java.util.Collections.emptyMap();
+            // Do not attribute a sample collected across an audio-source change.
+            if(mode!=readInt(fmAudio,CarAudio.IFACE,"getAudioMode")
+                    ||stream!=readInt(fmAudio,CarAudio.IFACE,"getCurStreamType")
+                    ||!current(generation,request,station))return java.util.Collections.emptyMap();
             fmActive = khz > 0 && mode == 2 && stream == 38;
             fmGeneration=generation;
             activationLog(activationTrace.sample(generation,tuneRequest.get(),mode,stream,android.os.SystemClock.elapsedRealtime()));
-            long request=tuneRequest.get(),station=stationRequest.get();
             metadata.station(generation,fmActive?khz:-1,request,station,android.os.SystemClock.elapsedRealtime());
             if (fmActive) {
                 values.put(4117L, khz);
@@ -236,7 +250,7 @@ final class K5Radio {
             metadata.station(-1,-1,-1,-1,android.os.SystemClock.elapsedRealtime());
             activationLog(activationTrace.sample(generation,tuneRequest.get(),-1,-1,android.os.SystemClock.elapsedRealtime()));
         }
-        return values;
+        return current(generation,request,station)?values:java.util.Collections.<Long,Object>emptyMap();
     }
 
     /** Bounded worker; no unbounded queue of tuner changes after a blocked Binder. */

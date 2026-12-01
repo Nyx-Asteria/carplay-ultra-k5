@@ -51,15 +51,31 @@ final class SxmCatalogBridge {
             }
             try{
                 final Field title=field(channel,"mTitle",String.class),artist=field(channel,"mArtist",String.class);
+                // Firmware getter getCurrentChannelNumber is a single optimized
+                // int field read; retain raw number only as observation.
+                // getCurrentTunedChannelNumber performs additional calls, so do
+                // not invoke it on the OEM callback thread.
+                final Field outer=field(listener,"this$0",Hooks.findClass("com.hkmc.av.app.radiona.SXMRadioAppService",cl));
+                final Field currentChannel=field(outer.getType(),"mCurrentChannel",channel);
+                final Field currentNumber=field(outer.getType(),"mCurrentChannelNumber",int.class);
                 if(Hooks.findMethodExact(listener,"onCurrentChannelUpdated",channel).getReturnType()!=void.class)return;
                 Hooks.findAndHookMethod(listener,"onCurrentChannelUpdated",channel,new MethodHook(){
                     @Override protected void afterHookedMethod(Param p){
                         try{
                             if(!enabled(m)||!channel.isInstance(p.args[0]))return;
                             Object row=p.args[0];
-                            send(m,context,new Intent(ACTION).putExtra("liveId",id.getInt(row))
+                            Intent event=new Intent(ACTION).putExtra("liveId",id.getInt(row))
                                 .putExtra("liveService",service.getInt(row)).putExtra("liveName",SxmCatalog.bounded((String)name.get(row)))
-                                .putExtra("liveTitle",SxmCatalog.bounded((String)title.get(row))).putExtra("liveArtist",SxmCatalog.bounded((String)artist.get(row))));
+                                .putExtra("liveTitle",SxmCatalog.bounded((String)title.get(row))).putExtra("liveArtist",SxmCatalog.bounded((String)artist.get(row)));
+                            try{
+                                Object app=outer.get(p.thisObject),current=currentChannel.get(app);
+                                if(channel.isInstance(current)&&id.getInt(current)==id.getInt(row)&&service.getInt(current)==service.getInt(row)){
+                                    int number=currentNumber.getInt(app);
+                                    if(number>=0&&currentChannel.get(app)==current&&currentNumber.getInt(app)==number)
+                                        event.putExtra("displayNumber",number);
+                                }
+                            }catch(Throwable ignored){}
+                            send(m,context,event);
                         }catch(Throwable ignored){}
                     }
                 });
