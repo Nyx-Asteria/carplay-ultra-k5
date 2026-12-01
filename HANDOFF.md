@@ -1,5 +1,5 @@
 # Nyx CarPlay Ultra — current 1.0 handoff
-Updated 2026-11-30. Branch `1.0`, repository `Nyx-Asteria/carplay-ultra-k5`. **Runtime source frozen for internal 1.0.0 candidate; not publicly released.** Exact pre-freeze development tip: 4ffb50bffea4756791c820c9c7276080fc1a9a38. Read current branch/CI before continuing. Every subsequent commit must update this file.
+Updated 2026-11-30. Branch `1.0`, repository `Nyx-Asteria/carplay-ultra-k5`. **Runtime source frozen at 022e7e8; owner authorized a downloadable 1.0.0 testing prerelease, not stable certification.** Exact pre-freeze development tip: 4ffb50bffea4756791c820c9c7276080fc1a9a38. Read current branch/CI before continuing. Every subsequent commit must update this file.
 
 Detailed historical engineering evidence, decisions, exact commit references and research are preserved in [the previous full handoff](https://github.com/Nyx-Asteria/carplay-ultra-k5/blob/9230555f274b97b6d68a6fa753cdd04a9ed7eaa9/HANDOFF.md); do not treat its earlier pending items, signing UUID or historical progress estimates as current. This concise handoff supersedes them. Source history, release tags and raw evidence remain preserved.
 
@@ -31,3 +31,6 @@ Detailed historical engineering evidence, decisions, exact commit references and
 
 ## References
 [Roadmap](ROADMAP.md) · [Settings](SETTINGS_AUDIT.md) · [Changelog](CHANGELOG.md) · [Installation](docs/installation-1.0.md) · [Signing/distribution](docs/coordinated-signing.md) · [Radio evidence](docs/ncpu-radio-recovery.md) · [Diagnostics](docs/ncpu-session-diagnostics.md) · [Research](research/filetransfer/README.md). Historical full handoff linked above is authoritative for details of earlier audits, not current status.
+
+## 2026-11-30 — authorized testing distribution
+Final freeze development workflow [46549006119](https://github.com/Nyx-Asteria/carplay-ultra-k5/actions/runs/46549006119) and signing preflight [46549006054](https://github.com/Nyx-Asteria/carplay-ultra-k5/actions/runs/46549006054) succeeded. Permanent signing, all seven companion archive checks, cross-repo retrieval and both bundle assemblies passed. Verified distribution artifact 15440118177 (outer SHA-256 4e4380bf4a8db8bc3daa1daaa1ce7791301bab345b986c161583e2e2e8624270). This supersedes pending signing/assembly statements above. Owner requested GitHub Releases downloads; one-shot publication workflow will stage the exact existing bytes, verify checksums, publish v1.0.0 as a prerelease targeting the frozen source SHA, and exclude the internal SPP experiment. No rebuild, new keys, runtime changes or companion repository changes. Verify actual publication and asset list in GitHub before claiming success; no stable acceptance or promotion until parked vehicle tests pass.

@@ -1,0 +1,75 @@
+name: Publish verified 1.0.0 testing candidate
+on:
+  push:
+    branches: ['1.0']
+    paths: ['.github/workflows/publish-testing-1.0.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: ncpu-publish-testing-1.0
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event.head_commit.message == 'Publish verified NCPU 1.0.0 testing downloads'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: Nyx-Asteria/carplay-ultra-k5
+      FROZEN_SHA: 022e7e806466c7e3e024572224daacd22103c5e0
+      RUN_ID: '46549006119'
+      ARTIFACT_ID: '15440118177'
+      TAG: v1.0.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 022e7e806466c7e3e024572224daacd22103c5e0
+          persist-credentials: false
+      - name: Verify exact signed workflow and stage release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "$REPO"
+          test "$(git rev-parse HEAD)" = "$FROZEN_SHA"
+          test "$(gh run view "$RUN_ID" --repo "$REPO" --json headSha,conclusion --jq '.headSha + " " + .conclusion')" = "$FROZEN_SHA success"
+          gh api "repos/$REPO/actions/artifacts/$ARTIFACT_ID" > artifact.json
+          jq -e --arg name "nyx-VERIFIED-INTERNAL-DISTRIBUTION-$FROZEN_SHA" '.name == $name and .expired == false and .digest == "sha256:4e4380bf4a8db8bc3daa1daaa1ce7791301bab345b986c161583e2e2e8624270"' artifact.json
+          gh run download "$RUN_ID" --repo "$REPO" --name "nyx-VERIFIED-INTERNAL-DISTRIBUTION-$FROZEN_SHA" --dir verified
+          (cd verified && sha256sum --strict -c SHA256SUMS)
+          jq -e --arg sha "$FROZEN_SHA" '.source_commit == $sha and .author_uuid == "e3d2f300-2896-8a8b-ad51-107fa116267d"' verified/NCPU-BUILD-PROVENANCE.json
+          mkdir assets
+          cp verified/Nyx-Complete-Bundle.zip verified/NCPU-Required-Bundle-1.0.0.zip assets/
+          for file in nyx-carplay-ultra-1.0.0.zip nyx-wireless-projection-1.0.0.zip standalone-tbt-1.0.0.zip phone-projection-scaling-1.0.1.zip hmgapi-comfort-v1.2.0.zip firmware-dumper-1.0.0.zip engineering-dealer-menus-1.0.0-SIGNED-INTERNAL.zip; do
+            cp "verified/individual/$file" assets/
+          done
+          cp verified/{INSTALLATION.md,CHANGELOG.md,TESTING.md,NCPU-BUILD-PROVENANCE.json} assets/
+          jq '.packages |= map(select(.alternative == false))' verified/COMPATIBILITY.json > assets/COMPATIBILITY.json
+          (cd assets && sha256sum * > SHA256SUMS && sha256sum --strict -c SHA256SUMS)
+          test "$(find assets -maxdepth 1 -name '*.zip' | wc -l)" -eq 9
+      - name: Publish owner-authorized testing prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          cat > notes.md <<'EOF'
+          ## Nyx CarPlay Ultra 1.0.0 — vehicle testing candidate
+
+          Permanently signed, regression-tested reconstruction for the 2022 Kia K5 DL322 USA Gen5W_M, firmware 260507, HMG-API 1.1.0 and Nemesis 1.17.1. This is an owner-authorized testing prerelease, NOT a vehicle-validated stable release.
+
+          **Downloads:** NCPU Required Bundle (NCPU + NWP), Nyx Complete Bundle (all seven stable-scope packages), and individual signed mods. Extract outer bundles on a computer and install individual mod ZIPs via the supported manager. Verify SHA256SUMS and back up settings; old conflicting IDs or author versions require normal removal/restart. Install NWP first. Test parked and add optional mods individually.
+
+          Exact source: 022e7e806466c7e3e024572224daacd22103c5e0. Final [CI and signing](https://github.com/Nyx-Asteria/carplay-ultra-k5/actions/runs/46549006119) passed, including native and Java regressions, signature verification and bundle assembly. No rebuild or re-signing. The experimental SPP Log variant is intentionally excluded.
+
+          Vehicle acceptance has not been performed. Prioritize pairing, Classic fallback, idle disconnects, seats, passenger temperature, radio, volume, optional integration and USB logs. AirPlay/FileTransfer inactive; HD multicast, SXM channel numbering and Bose write support remain unresolved. See TESTING.md for the complete checklist.
+
+          EOF
+          cat CHANGELOG.md >> notes.md
+          gh release create "$TAG" assets/* --repo "$REPO" --target "$FROZEN_SHA" --title "Nyx CarPlay Ultra 1.0.0 — Vehicle Testing" --notes-file notes.md --draft --prerelease --latest=false
+          gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' | sort > uploaded.txt
+          (cd assets && printf '%s\n' * | sort) > expected.txt
+          diff -u expected.txt uploaded.txt
+          gh release edit "$TAG" --repo "$REPO" --draft=false --prerelease --latest=false
+          gh release view "$TAG" --repo "$REPO" --json url,isDraft,isPrerelease,assets
