@@ -1,0 +1,149 @@
+{
+    "schema":  1,
+    "purpose":  "temporary centralized internal candidate preparation; not publication authorization",
+    "sdk_final":  "03e6f251f9abb61b140ee46b4a29876ebd1de541",
+    "sdk_rc10":  "daa083717f07565ba16dc8a4d26291b7d68d3bf4",
+    "expected_author_uuid":  "e3d2f300-2896-8a8b-ad51-107fa116267d",
+    "ncpu":  {
+                 "id":  "nyx-carplay-ultra",
+                 "version":  "1.0.0",
+                 "sdk":  "03e6f251f9abb61b140ee46b4a29876ebd1de541",
+                 "source":  "current verified 1.0 commit at packaging",
+                 "artifact":  "nyx-carplay-ultra-1.0.0.zip"
+             },
+    "companions":  [
+                       {
+                           "slot":  "nwp-stable",
+                           "repository":  "Nyx-Asteria/Nyx-Wireless-Projection",
+                           "branch":  "1.0",
+                           "commit":  "149bac96248f88a6a55429aeb6bdb274ac998c6d",
+                           "manifest":  "nyx-wireless-projection/mod.json",
+                           "id":  "nyx-wireless-projection",
+                           "version":  "1.0.0",
+                           "name":  "Nyx Wireless Projection",
+                           "sdk":  "03e6f251f9abb61b140ee46b4a29876ebd1de541",
+                           "ci":  [
+                                      46542289106
+                                  ],
+                           "handoff":  "HANDOFF.md",
+                           "artifact":  "nyx-wireless-projection-1.0.0.zip",
+                           "alternative":  false,
+                           "signed_archive_sha256":  "bad7f6d3bd6cd12b4cbdc78a38473c9f0a235863916ddebd65bc2da9553ad27c",
+                           "signed_archive_filename":  "nyx-wireless-projection-1.0.0.zip"
+                       },
+                       {
+                           "slot":  "nwp-spp-log",
+                           "repository":  "Nyx-Asteria/Nyx-Wireless-Projection",
+                           "branch":  "1.0.0-spp-log",
+                           "commit":  "a7ff50557ff6bad7a935e4aa0fde6a100447104e",
+                           "manifest":  "nyx-wireless-projection/mod.json",
+                           "id":  "nyx-wireless-projection",
+                           "version":  "1.0.0",
+                           "name":  "Nyx Wireless Projection (SPP Log)",
+                           "sdk":  "03e6f251f9abb61b140ee46b4a29876ebd1de541",
+                           "ci":  [
+                                      46542306117
+                                  ],
+                           "handoff":  "HANDOFF.md",
+                           "artifact":  "nyx-wireless-projection-1.0.0-spp-log.zip",
+                           "alternative":  true,
+                           "signed_archive_sha256":  "526167c0b74e8a74d5bf86facb0d55ab2562c907966ed86ae2de846e66160191",
+                           "signed_archive_filename":  "nyx-wireless-projection-1.0.0.zip"
+                       },
+                       {
+                           "slot":  "stbt",
+                           "repository":  "Nyx-Asteria/Standalone_TBT",
+                           "branch":  "1.0",
+                           "commit":  "c6703cf37f0b9d9f974f56216b9d28fa22cca030",
+                           "manifest":  "mod.json",
+                           "id":  "standalone-tbt",
+                           "version":  "1.0.0",
+                           "name":  "Standalone TBT",
+                           "sdk":  "03e6f251f9abb61b140ee46b4a29876ebd1de541",
+                           "ci":  [
+                                      46542322646
+                                  ],
+                           "handoff":  "SIGNING_HANDOFF.md",
+                           "artifact":  "standalone-tbt-1.0.0.zip",
+                           "alternative":  false,
+                           "signed_archive_sha256":  "5a2e63ad25f312a5238c8b1cfbea9f657541da281e18e15f7f717b9309e309e0",
+                           "signed_archive_filename":  "standalone-tbt-1.0.0.zip"
+                       },
+                       {
+                           "slot":  "pps",
+                           "repository":  "Nyx-Asteria/Phone-Projection-Scaling",
+                           "branch":  "1.0",
+                           "commit":  "b8bffcadd8286dd782f79d88b0dec749c9faf7bc",
+                           "manifest":  "mod.json",
+                           "id":  "phone-projection-scaling",
+                           "version":  "1.0.1",
+                           "name":  "Phone Projection Scaling",
+                           "sdk":  "daa083717f07565ba16dc8a4d26291b7d68d3bf4",
+                           "ci":  [
+                                      46542399322
+                                  ],
+                           "handoff":  "SIGNING_HANDOFF.md",
+                           "artifact":  "phone-projection-scaling-1.0.1.zip",
+                           "alternative":  false,
+                           "signed_archive_sha256":  "0c8c40032085ad2b33f9657bfad63a51bcf5dc0ee57c7df5f1486589b4076787",
+                           "signed_archive_filename":  "phone-projection-scaling-1.0.1.zip"
+                       },
+                       {
+                           "slot":  "comfort",
+                           "repository":  "Nyx-Asteria/hmgapi-comfort",
+                           "branch":  "1.2",
+                           "commit":  "cd1edc5474847032660fa406f90c55adc30dc0f8",
+                           "manifest":  "hmgapi-comfort/mod.json",
+                           "id":  "hmgapi-comfort",
+                           "version":  "1.2.0",
+                           "name":  "Comfort \u0026 Startup",
+                           "sdk":  "daa083717f07565ba16dc8a4d26291b7d68d3bf4",
+                           "ci":  [
+                                      46542338626
+                                  ],
+                           "handoff":  "SIGNING_HANDOFF.md",
+                           "artifact":  "hmgapi-comfort-v1.2.0.zip",
+                           "alternative":  false,
+                           "signed_archive_sha256":  "cb65f1a30ff966997ec7a496393ce51f71c385c3f1c66f3dcbcb32cf55b72359",
+                           "signed_archive_filename":  "hmgapi-comfort-v1.2.0.zip"
+                       },
+                       {
+                           "slot":  "firmware-dump",
+                           "repository":  "Nyx-Asteria/Firmware-Dump",
+                           "branch":  "1.0",
+                           "commit":  "6fc9c7b3950927ca68e459283caac3bf20016095",
+                           "manifest":  "HMG-IconDump/mod.json",
+                           "id":  "firmware-dumper",
+                           "version":  "1.0.0",
+                           "name":  "Firmware Dumper",
+                           "sdk":  "03e6f251f9abb61b140ee46b4a29876ebd1de541",
+                           "ci":  [
+                                      46542372768
+                                  ],
+                           "handoff":  "SIGNING_HANDOFF.md",
+                           "artifact":  "firmware-dumper-1.0.0.zip",
+                           "alternative":  false,
+                           "signed_archive_sha256":  "f1c9c80fa1d4f332c9a44e5871e67753981fa2ee1d4e6f7599b9d83166d0fab8",
+                           "signed_archive_filename":  "firmware-dumper-1.0.0.zip"
+                       },
+                       {
+                           "slot":  "menus",
+                           "repository":  "Nyx-Asteria/Engineering-and-Dealer-Menus",
+                           "branch":  "1.0",
+                           "commit":  "d74e80ab76bcdbcf68dfc3d50a685176bade6f83",
+                           "manifest":  "engineering-dealer-menus/mod.json",
+                           "id":  "engineering-dealer-menus",
+                           "version":  "1.0.0",
+                           "name":  "Engineering \u0026 Dealer Menus",
+                           "sdk":  "daa083717f07565ba16dc8a4d26291b7d68d3bf4",
+                           "ci":  [
+                                      46542354717
+                                  ],
+                           "handoff":  "SIGNING_HANDOFF.md",
+                           "artifact":  "engineering-dealer-menus-1.0.0-SIGNED-INTERNAL.zip",
+                           "alternative":  false,
+                           "signed_archive_sha256":  "db8dc51fedd8e3ce69f93f6fa63e053adf5a9c6f60fdd67b60252babe4e98693",
+                           "signed_archive_filename":  "engineering-dealer-menus-1.0.0-SIGNED-INTERNAL.zip"
+                       }
+                   ]
+}
