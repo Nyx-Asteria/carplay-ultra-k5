@@ -6,7 +6,7 @@ import java.lang.reflect.*;
 import java.util.concurrent.*;
 
 /** Passive RadioNA listener observation; does not replace OEM listener or
- * request channels. All cross-process payloads bounded; no artwork file access. */
+ * request channels. All cross-process payloads bounded; only observed OEM channel art. */
 final class SxmCatalogBridge {
     static final String ACTION="ioniq6.cpclimate.SXM_CATALOG";
     static final String PERMISSION="android.permission.DEVICE_POWER";
@@ -65,6 +65,34 @@ final class SxmCatalogBridge {
                 });
                 m.log("[radio-sxm] current-channel observer installed");
             }catch(Throwable t){m.log("[radio-sxm] live observer withheld: "+t.getClass().getSimpleName());}
+            try{
+                // DEX debug parameter names: channelID, imageType, imageFormat, filename.
+                // Do not guess image-type semantics or proactively request artwork.
+                if(Hooks.findMethodExact(listener,"onChannelArtReceived",int.class,int.class,int.class,String.class).getReturnType()!=void.class)return;
+                Hooks.findAndHookMethod(listener,"onChannelArtReceived",int.class,int.class,int.class,String.class,new MethodHook(){
+                    @Override protected void afterHookedMethod(Param p){
+                        try{
+                            if(!enabled(m)||!(p.args[3] instanceof String))return;
+                            final int id=((Number)p.args[0]).intValue();
+                            final String file=(String)p.args[3];
+                            final long at=android.os.SystemClock.elapsedRealtime();
+                            if(id<0||file.isEmpty()||file.length()>512)return;
+                            worker.execute(new Runnable(){public void run(){
+                                try{
+                                    long age=android.os.SystemClock.elapsedRealtime()-at;
+                                    if(!enabled(m)||age<0||age>1000)return;
+                                    byte[] image=SxmArtwork.read(new java.io.File("/data/data/com.hkmc.media.sxm65h/sms_hb/channelart"),file);
+                                    age=android.os.SystemClock.elapsedRealtime()-at;
+                                    if(image!=null&&enabled(m)&&age>=0&&age<=1000)
+                                        context.sendBroadcast(new Intent(ACTION).setPackage(CpClimate.DIPO)
+                                            .putExtra("received",at).putExtra("artId",id).putExtra("artwork",image),PERMISSION);
+                                }catch(Throwable ignored){}
+                            }});
+                        }catch(Throwable ignored){}
+                    }
+                });
+                m.log("[radio-sxm] channel artwork observer installed");
+            }catch(Throwable t){m.log("[radio-sxm] artwork observer withheld: "+t.getClass().getSimpleName());}
         }catch(Throwable t){m.log("[radio-sxm] catalog observer withheld: "+t.getClass().getSimpleName());}
     }
     private static void send(final ModContext m,final Context c,final Intent event){
