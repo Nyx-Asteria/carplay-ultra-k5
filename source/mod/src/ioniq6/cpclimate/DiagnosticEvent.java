@@ -26,11 +26,21 @@ final class DiagnosticEvent {
     private static final Pattern FM=Pattern.compile("\\[radio\\] (?:FM tune "+N+" kHz accepted=(?:true|false)|FM seek (?:up|down) dispatched|command queue full; request withheld)");
     private static final Pattern RADIO_OBSERVATION=Pattern.compile("\\[radio-meta\\] (?:RDS PI matched frequency="+N+"|HD observation frequency="+N+" band="+N+" value="+N+" program="+N+")");
     private static final Pattern CATALOG=Pattern.compile("\\[radio-catalog\\] OEM cached entries="+N+" valid="+N);
+    private static final Pattern UI=Pattern.compile("\\[ui-sync\\] (?:listener ready|listener stopped|connection opened|missing keys; closed|frame buffer limit; closed|authentication failed; closed|invalid package size; closed|connection error|closed packages="+N+" replies="+N+" malformed="+N+" rx_bytes="+N+")");
+    private static final Pattern CLUSTER=Pattern.compile("\\[cluster-sink\\] (?:connection opened|connection error|closed without session association)");
+    private static final Pattern OWNED=Pattern.compile("(?:\\[vsp-traffic\\] lane=[01] state=(?:no_owned_writer|(?:open|closed) rx_bytes="+N+" tx_bytes="+N+" rx_messages="+N+" tx_messages="+N+" rx_age_ms="+N+" tx_age_ms="+N+")|\\[projection-audio\\] mode="+N+" stream="+N+" foreground=(?:dipo|other|unknown)|\\[projection-lifecycle\\] (?:screen timeout observed|decode_failure raw="+N+"|finalization raw="+N+"|start transport_raw="+N+")|\\[cluster-sink\\] state=(?:open|closed) rx_bytes="+N+" elapsed_ms="+N+")");
+    static DiagnosticEvent owned(String m){
+        if(m==null||m.length()>1024||!OWNED.matcher(m).matches())return null;
+        Category c=m.startsWith("[projection-audio]")?Category.AUDIO:m.startsWith("[cluster-sink]")?Category.THEMES:Category.CORE;
+        Level l=m.contains("screen timeout")||m.contains("decode_failure")?Level.WARN:Level.INFO;
+        return new DiagnosticEvent(c,l,m);
+    }
     static DiagnosticEvent from(String m){
         if(m==null||m.length()>1024)return null;
         if(SEAT.matcher(m).matches()||TEMP.matcher(m).matches())return event(Category.CLIMATE,m);
         if(SOURCE.matcher(m).matches()||FM.matcher(m).matches()||RADIO_OBSERVATION.matcher(m).matches()||CATALOG.matcher(m).matches())return event(Category.RADIO,m);
         if(SXM.matcher(m).matches())return event(Category.SXM,m);
+        if(UI.matcher(m).matches()||CLUSTER.matcher(m).matches())return event(Category.THEMES,m);
         if(AUDIO.matcher(m).matches()||BOSE.matcher(m).matches()||VOLUME.matcher(m).matches())return event(Category.AUDIO,m);
         if(VS.matcher(m).matches()||SCHEMA.matcher(m).matches())return event(Category.CORE,m);
         if(m.equals("VS phone reads the vehicle description")||m.equals("VS phone is ready for notifications (not shown by M3)")

@@ -691,6 +691,18 @@ int main(void) {
     CHECK("reply enabledFeatures == [vehicleStateProtocol], no features key", !g(rep, "features") && echo && echo->n == 1 && !strcmp(s_of(echo->v[0]), "vehicleStateProtocol"));
     m_release(rep);
     {
+        FILE *f=fopen(DIR "cpc-runtime","w");fputs("2\n",f);fclose(f);
+        f=fopen(DIR "cpc-iap","w");fputs("1\n",f);fclose(f);
+        f=fopen(DIR "cpc-xenable","w");fputs("3\n",f);fclose(f);
+        rep=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+        cpc_setup_hook(req,rep);
+        echo=g(rep,"enabledFeatures");
+        CHECK("stable full mode excludes stale iAP and video feature flags",echo&&echo->n==1&&!strcmp(s_of(echo->v[0]),"vehicleStateProtocol"));
+        CHECK("stable full mode never handles archived video commands",cpc_command_hook(0,0,(const unsigned char *)1)==0);
+        m_release(rep);
+        remove(DIR "cpc-runtime");remove(DIR "cpc-iap");remove(DIR "cpc-xenable");
+    }
+    {
         FILE *uf = fopen(DIR "cpc-ultra", "w");
         if (uf) { fputs("1\n", uf); fclose(uf); }
         rep = (Dict *)m_new_dict(0, 0, &cb_dkey, &cb_dval);

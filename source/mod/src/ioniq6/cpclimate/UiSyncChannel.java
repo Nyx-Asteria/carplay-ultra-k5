@@ -38,8 +38,7 @@ final class UiSyncChannel extends Thread {
             ServerSocket s = new ServerSocket();
             s.setReuseAddress(true);
             s.bind(new InetSocketAddress(PORT));
-            out.log("SYNC listening on port " + PORT + " (uiSync experiment, cluster layout "
-                    + (sync.wanted == null ? "not requested" : sync.wanted.name + " " + sync.wanted.palette) + ")");
+            out.log("[ui-sync] listener ready");
             while (true) {
                 final Socket sock = s.accept();
                 new Thread("cp-climate-uisync-conn") {
@@ -50,17 +49,18 @@ final class UiSyncChannel extends Thread {
                 }.start();
             }
         } catch (Throwable t) {
-            out.log("SYNC listener stopped: " + t);
+            out.log("[ui-sync] listener stopped");
         }
     }
 
     void serve(Socket sock) {
-        out.log("SYNC connection from " + sock.getRemoteSocketAddress());
-        int logged = 0, packages = 0;
+        out.log("[ui-sync] connection opened");
+        int packages=0, replies=0, malformed=0;
+        long bytes=0;
         try {
             byte[] keys = IapChannel.readKeys(dir, KEYS);
             if (keys == null) {
-                out.log("SYNC no keys from the SETUP: closed");
+                out.log("[ui-sync] missing keys; closed");
                 return;
             }
             byte[] rd = new byte[32], wr = new byte[32];
@@ -76,13 +76,17 @@ final class UiSyncChannel extends Thread {
             int have = 0;
             ByteArrayOutputStream plain = new ByteArrayOutputStream();
             while (true) {
-                if (have == sealed.length) sealed = java.util.Arrays.copyOf(sealed, sealed.length * 2);
+                if (have == sealed.length) {
+                    if(sealed.length>=128*1024){out.log("[ui-sync] frame buffer limit; closed");return;}
+                    sealed = java.util.Arrays.copyOf(sealed, sealed.length * 2);
+                }
                 int n = in.read(sealed, have, sealed.length - have);
                 if (n < 0) break;
+                bytes+=n;
                 have += n;
                 int used = cipher.open(sealed, have, plain);
                 if (used < 0) {
-                    out.log("SYNC a frame didn't authenticate: closed");
+                    out.log("[ui-sync] authentication failed; closed");
                     return;
                 }
                 System.arraycopy(sealed, used, sealed, 0, have - used);
@@ -92,7 +96,7 @@ final class UiSyncChannel extends Thread {
                 while (p.length - at >= VsChannel.HEADER) {
                     int size = VsChannel.be32(p, at);
                     if (size < VsChannel.HEADER || size > VsChannel.MAX_PACKAGE) {
-                        out.log("SYNC implausible package size " + size + ": closed");
+                        out.log("[ui-sync] invalid package size; closed");
                         return;
                     }
                     if (p.length - at < size) break;
@@ -104,33 +108,29 @@ final class UiSyncChannel extends Thread {
                     if (kind != VsChannel.REPLY && len > 0) {
                         byte[] body = java.util.Arrays.copyOfRange(p, at + VsChannel.HEADER, at + size);
                         List<byte[]> answers;
-                        List<String> picked;
                         synchronized (sync) {
                             try {
                                 answers = sync.handle(body);
                             } catch (IllegalArgumentException e) {
                                 answers = java.util.Collections.emptyList();
-                                if (logged++ < MAX_LOGGED) out.log("SYNC unreadable message (" + e.getMessage() + "): " + UiSync.describe(body));
+                                malformed++;
                             }
-                            picked = new java.util.ArrayList<String>(sync.choices);
                             sync.choices.clear();
                         }
-                        if (logged++ < MAX_LOGGED) out.log("SYNC phone: " + UiSync.describe(body));
                         for (byte[] a : answers) {
                             w.send(VsChannel.pack(VsChannel.ASYNC, VsChannel.COMMAND, 0, a));
-                            if (logged++ < MAX_LOGGED) out.log("SYNC car: " + UiSync.describe(a));
+                            replies++;
                         }
-                        for (String c : picked) out.log("SYNC the phone picked " + c);
                     }
                     at += size;
                 }
                 plain.reset();
                 plain.write(p, at, p.length - at);
             }
-            out.log("SYNC connection closed by the phone after " + packages + " package(s)");
         } catch (Throwable t) {
-            out.log("SYNC connection ended after " + packages + " package(s): " + t);
+            out.log("[ui-sync] connection error");
         } finally {
+            out.log("[ui-sync] closed packages="+packages+" replies="+replies+" malformed="+malformed+" rx_bytes="+bytes);
             VsChannel.close(sock);
         }
     }
