@@ -34,7 +34,53 @@ final class RadioMetadata {
             installOne(m,context,radio,raw,program,getter,"onHDRadioID3AlbumArtReceived",2,byte[].class,String.class);
             installOne(m,context,radio,raw,program,getter,"updateSPSNumber",3,int.class,int.class);
             installOne(m,context,radio,raw,program,getter,"clearID3Data",4);
+            installRds(m,context,radio,raw,program,getter,cl);
         }catch(Throwable t){m.log("[radio-meta] setup withheld: "+t.getClass().getSimpleName());}
+    }
+    /** RDS PS supplies a PI code, not frequency. Only accept a matching
+     * station record returned by the OEM's own PI lookup. */
+    private static void installRds(final ModContext m,final Context context,Class<?> radio,
+            final Field raw,final Field program,final Method getter,ClassLoader cl){
+        try{
+            final Class<?> row=Hooks.findClass("com.hkmc.media.RdsStationInfo",cl);
+            final Field pi=row.getDeclaredField("mPicode"),freq=row.getDeclaredField("mFreq");
+            final Method lookup=Hooks.findMethodExact(radio,"getStationInfoFromPIcode",int.class);
+            if(pi.getType()!=int.class||freq.getType()!=int.class||lookup.getReturnType()!=row
+                    ||Hooks.findMethodExact(radio,"onRdsStationPSReceived",int.class,String.class).getReturnType()!=void.class)return;
+            pi.setAccessible(true);freq.setAccessible(true);lookup.setAccessible(true);
+            Hooks.findAndHookMethod(radio,"onRdsStationPSReceived",int.class,String.class,new MethodHook(){
+                @Override protected void afterHookedMethod(Param p){
+                    try{
+                        if(!enabled(m)||!(p.args[1] instanceof String))return;
+                        final String name=(String)p.args[1];
+                        if(name.length()>256)return;
+                        final int code=((Number)p.args[0]).intValue();
+                        if(code<0||code>65535)return;
+                        final Object service=p.thisObject;
+                        final int captured=raw.getInt(service),sps=program.getInt(service);
+                        final long khz=K5Radio.fmKhz(captured),at=android.os.SystemClock.elapsedRealtime();
+                        if(!FmCatalog.valid(khz))return;
+                        worker.execute(new Runnable(){public void run(){
+                            try{
+                                if(!enabled(m)||android.os.SystemClock.elapsedRealtime()-at>500
+                                        ||raw.getInt(service)!=captured||program.getInt(service)!=sps)return;
+                                Object match=lookup.invoke(service,code);
+                                if(!row.isInstance(match))return;
+                                int foundPi=pi.getInt(match),foundFreq=freq.getInt(match);
+                                if(!FmMetadata.matchesRds(code,foundPi,khz,foundFreq))return;
+                                if(((Integer)getter.invoke(service)).intValue()!=captured
+                                        ||raw.getInt(service)!=captured||program.getInt(service)!=sps
+                                        ||android.os.SystemClock.elapsedRealtime()-at>500)return;
+                                context.sendBroadcast(new Intent(ACTION).setPackage(CpClimate.DIPO)
+                                    .putExtra("frequency",khz).putExtra("received",at).putExtra("program",sps)
+                                    .putExtra("rds",true).putExtra("text",name),PERMISSION);
+                            }catch(Throwable ignored){}
+                        }});
+                    }catch(Throwable ignored){}
+                }
+            });
+            m.log("[radio-meta] observed RDS PI lookup");
+        }catch(Throwable t){m.log("[radio-meta] RDS PI observer withheld: "+t.getClass().getSimpleName());}
     }
     private static void installOne(final ModContext m,final Context context,Class<?> radio,final Field raw,
                                    final Field program,final Method getter,String name,final int kind,Class<?>... types){
@@ -63,6 +109,8 @@ final class RadioMetadata {
                             byte[] bytes=(byte[])p.args[0];String file=(String)p.args[1];
                             if(!FmMetadata.logoMatches(file,khz)||!FmMetadata.supported(bytes))return;
                             event.putExtra("file",file).putExtra("artwork",bytes.clone());
+                        }else if(kind==3){
+                            event.putExtra("spsBand",((Number)p.args[0]).intValue()).putExtra("spsValue",((Number)p.args[1]).intValue());
                         }else if(kind==4)event.putExtra("clearTags",true);
                         worker.execute(new Runnable(){public void run(){
                             try{

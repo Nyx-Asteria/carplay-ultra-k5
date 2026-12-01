@@ -38,6 +38,22 @@ public final class FmMetadataTest {
         m.text(3,100300,1,1,1,"Old",3006,3008);
         out.clear();m.publish(out,3,100300,1,1);
         check("Station".equals(out.get(4355L)),"old tags cannot resurrect after clear");
+        check(FmMetadata.matchesRds(1200,1200,100300,10030),"PI and raw frequency match");
+        check(!FmMetadata.matchesRds(1200,1201,100300,10030),"foreign PI");
+        check(!FmMetadata.matchesRds(1200,1200,100300,10010),"foreign station");
+        check(!FmMetadata.matchesRds(1200,1200,100300,100300),"unverified units rejected");
+        m.station(4,100300,1,1,4000);
+        check(m.rds(4,100300,1,1,"RDS name",4001,4002),"RDS fallback");
+        out.clear();m.publish(out,4,100300,1,1);
+        check("RDS name".equals(out.get(4355L)),"fallback published");
+        m.text(4,100300,1,1,0,"HD name",4002,4003);
+        m.rds(4,100300,1,1,"RDS newer",4003,4004);
+        check("HD name".equals(m.name()),"SIS priority");
+        check(!m.rds(4,100300,1,1,"Delayed",4002,4004),"old RDS event");
+        m.station(4,100300,1,2,4005);
+        check(m.name().isEmpty()&&!m.rds(4,100300,1,1,"Old",4006,4007),"new request clears RDS");
+        check(DiagnosticEvent.from("[radio-meta] HD observation frequency=100300 band=2 value=1 program=1")!=null,"HD observation retained");
+        check(DiagnosticEvent.from("[radio-meta] RDS PI matched frequency=100300 secret") == null,"no PS or arbitrary data");
         System.out.println("FmMetadataTest passed");
     }
 }

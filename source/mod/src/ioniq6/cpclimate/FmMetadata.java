@@ -10,11 +10,12 @@ final class FmMetadata {
     private final String[] text={"","","",""};
     private byte[] art=new byte[0];
     private int program=-1;
-    private long programAt=-1;
+    private long programAt=-1,rdsAt=-1;
+    private String rds="";
     synchronized void station(long g,long f,long r,long s,long now){
         if(g==generation&&f==khz&&r==request&&s==station)return;
         generation=g;khz=f;request=r;station=s;since=now;
-        Arrays.fill(received,-1);Arrays.fill(text,"");art=new byte[0];program=-1;programAt=-1;
+        Arrays.fill(received,-1);Arrays.fill(text,"");art=new byte[0];program=-1;programAt=-1;rdsAt=-1;rds="";
     }
     synchronized boolean current(long g,long f,long r,long s,long at,long now){
         return FmCatalog.valid(f)&&g==generation&&f==khz&&r==request&&s==station
@@ -50,11 +51,24 @@ final class FmMetadata {
         if(!current(g,f,r,s,at,now)||at<received[4]||!logoMatches(file,f)||!supported(bytes))return;
         received[4]=at;art=bytes.clone();
     }
-    synchronized String name(){return text[0];}
+    // Accept only the exact known OEM FM raw-unit association; no alternative
+    // units or PI-to-frequency arithmetic guessed if lookup fails.
+    static boolean matchesRds(int callbackPi,int rowPi,long currentKhz,int rowRaw){
+        return callbackPi>=0&&callbackPi<=65535&&callbackPi==rowPi
+                &&FmCatalog.valid(currentKhz)&&rowRaw*10L==currentKhz;
+    }
+    synchronized boolean rds(long g,long f,long r,long s,String value,long at,long now){
+        if(value==null||value.length()>256||!current(g,f,r,s,at,now)||at<rdsAt)return false;
+        rdsAt=at;rds=value.trim();return true;
+    }
+    synchronized String name(){return text[0].isEmpty()?rds:text[0];}
+    synchronized String name(long g,long f,long r,long s){
+        return g==generation&&f==khz&&r==request&&s==station?name():"";
+    }
     synchronized void publish(Map<Long,Object> values,long g,long f,long r,long s){
         if(g!=generation||f!=khz||r!=request||s!=station)return;
         if(!text[1].isEmpty())values.put(4355L,text[1]);
-        else if(!text[0].isEmpty())values.put(4355L,text[0]);
+        else if(!name().isEmpty())values.put(4355L,name());
         values.put(4356L,text[2]);values.put(4357L,text[3]);values.put(4358L,art.clone());
     }
 }

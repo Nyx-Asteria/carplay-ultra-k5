@@ -24,10 +24,12 @@ final class DiagnosticEvent {
     private static final Pattern SCHEMA=Pattern.compile("\\[schema\\] reduced profile vehicle=(?:true|false) volume=(?:true|false)");
     private static final Pattern SXM=Pattern.compile("\\[radio-sxm\\] (?:decoded catalog count="+N+"|requested decoded OEM channel catalog|current channel artwork accepted|native tune opaqueID="+N+" serviceID="+N+" result="+N+"; awaiting OEM feedback|requested ID withheld by live eligibility checks|activation expired; pending tune discarded)");
     private static final Pattern FM=Pattern.compile("\\[radio\\] (?:FM tune "+N+" kHz accepted=(?:true|false)|FM seek (?:up|down) dispatched|command queue full; request withheld)");
+    private static final Pattern RADIO_OBSERVATION=Pattern.compile("\\[radio-meta\\] (?:RDS PI matched frequency="+N+"|HD observation frequency="+N+" band="+N+" value="+N+" program="+N+")");
+    private static final Pattern CATALOG=Pattern.compile("\\[radio-catalog\\] OEM cached entries="+N+" valid="+N);
     static DiagnosticEvent from(String m){
         if(m==null||m.length()>1024)return null;
         if(SEAT.matcher(m).matches()||TEMP.matcher(m).matches())return event(Category.CLIMATE,m);
-        if(SOURCE.matcher(m).matches()||FM.matcher(m).matches())return event(Category.RADIO,m);
+        if(SOURCE.matcher(m).matches()||FM.matcher(m).matches()||RADIO_OBSERVATION.matcher(m).matches()||CATALOG.matcher(m).matches())return event(Category.RADIO,m);
         if(SXM.matcher(m).matches())return event(Category.SXM,m);
         if(AUDIO.matcher(m).matches()||BOSE.matcher(m).matches()||VOLUME.matcher(m).matches())return event(Category.AUDIO,m);
         if(VS.matcher(m).matches()||SCHEMA.matcher(m).matches())return event(Category.CORE,m);
