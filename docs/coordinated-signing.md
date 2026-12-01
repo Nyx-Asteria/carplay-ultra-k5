@@ -34,3 +34,6 @@ Baseline uses stable NWP only; SPP trial separately after baseline, with other p
 
 ## Permanent signing migration
 Shared author UUID e3d2f300-2896-8a8b-ad51-107fa116267d replaces d515981b-afc8-8230-ae0f-62d32de366bc. No NCPU package build or release authorized. Existing companion pins are historical frozen inputs pending new signed builds; do not build NCPU or assemble a bundle from this lock until those builds are verified and the lock refreshed. This supersedes the historical UUID and temporary signer policy above; old UUID remains a negative-test case.
+
+## Permanent signer companion verification
+All seven frozen companion archives successfully built and verified locally against author UUID e3d2f300-2896-8a8b-ad51-107fa116267d. The lock records exact source commits, signed workflow runs and SHA-256 of each primary archive. This supersedes the earlier pending-verification note; NCPU remains build-deferred, no public release or vehicle validation. SPP Log is an alternative to stable NWP, not co-installable; its source archive filename is the same, so retain separate paths.

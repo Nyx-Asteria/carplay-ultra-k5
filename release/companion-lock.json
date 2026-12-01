@@ -16,35 +16,39 @@
                            "slot":  "nwp-stable",
                            "repository":  "Nyx-Asteria/Nyx-Wireless-Projection",
                            "branch":  "1.0",
-                           "commit":  "4fff2f47a1d1530bfd7093a30faabe2dd0c30a3a",
+                           "commit":  "149bac96248f88a6a55429aeb6bdb274ac998c6d",
                            "manifest":  "nyx-wireless-projection/mod.json",
                            "id":  "nyx-wireless-projection",
                            "version":  "1.0.0",
                            "name":  "Nyx Wireless Projection",
                            "sdk":  "03e6f251f9abb61b140ee46b4a29876ebd1de541",
                            "ci":  [
-                                      46521663727
+                                      46542289106
                                   ],
                            "handoff":  "HANDOFF.md",
                            "artifact":  "nyx-wireless-projection-1.0.0.zip",
-                           "alternative":  false
+                           "alternative":  false,
+                           "signed_archive_sha256":  "bad7f6d3bd6cd12b4cbdc78a38473c9f0a235863916ddebd65bc2da9553ad27c",
+                           "signed_archive_filename":  "nyx-wireless-projection-1.0.0.zip"
                        },
                        {
                            "slot":  "nwp-spp-log",
                            "repository":  "Nyx-Asteria/Nyx-Wireless-Projection",
                            "branch":  "1.0.0-spp-log",
-                           "commit":  "412fbbd67345027bb2741ccfba6ba387b656ae28",
+                           "commit":  "a7ff50557ff6bad7a935e4aa0fde6a100447104e",
                            "manifest":  "nyx-wireless-projection/mod.json",
                            "id":  "nyx-wireless-projection",
                            "version":  "1.0.0",
                            "name":  "Nyx Wireless Projection (SPP Log)",
                            "sdk":  "03e6f251f9abb61b140ee46b4a29876ebd1de541",
                            "ci":  [
-                                      46522689806
+                                      46542306117
                                   ],
                            "handoff":  "HANDOFF.md",
                            "artifact":  "nyx-wireless-projection-1.0.0-spp-log.zip",
-                           "alternative":  true
+                           "alternative":  true,
+                           "signed_archive_sha256":  "526167c0b74e8a74d5bf86facb0d55ab2562c907966ed86ae2de846e66160191",
+                           "signed_archive_filename":  "nyx-wireless-projection-1.0.0.zip"
                        },
                        {
                            "slot":  "stbt",
@@ -57,11 +61,13 @@
                            "name":  "Standalone TBT",
                            "sdk":  "03e6f251f9abb61b140ee46b4a29876ebd1de541",
                            "ci":  [
-                                      46521132994
+                                      46542322646
                                   ],
                            "handoff":  "SIGNING_HANDOFF.md",
                            "artifact":  "standalone-tbt-1.0.0.zip",
-                           "alternative":  false
+                           "alternative":  false,
+                           "signed_archive_sha256":  "5a2e63ad25f312a5238c8b1cfbea9f657541da281e18e15f7f717b9309e309e0",
+                           "signed_archive_filename":  "standalone-tbt-1.0.0.zip"
                        },
                        {
                            "slot":  "pps",
@@ -74,11 +80,13 @@
                            "name":  "Phone Projection Scaling",
                            "sdk":  "daa083717f07565ba16dc8a4d26291b7d68d3bf4",
                            "ci":  [
-                                      46518161116
+                                      46542399322
                                   ],
                            "handoff":  "SIGNING_HANDOFF.md",
                            "artifact":  "phone-projection-scaling-1.0.1.zip",
-                           "alternative":  false
+                           "alternative":  false,
+                           "signed_archive_sha256":  "0c8c40032085ad2b33f9657bfad63a51bcf5dc0ee57c7df5f1486589b4076787",
+                           "signed_archive_filename":  "phone-projection-scaling-1.0.1.zip"
                        },
                        {
                            "slot":  "comfort",
@@ -91,11 +99,13 @@
                            "name":  "Comfort \u0026 Startup",
                            "sdk":  "daa083717f07565ba16dc8a4d26291b7d68d3bf4",
                            "ci":  [
-                                      46518952267
+                                      46542338626
                                   ],
                            "handoff":  "SIGNING_HANDOFF.md",
                            "artifact":  "hmgapi-comfort-v1.2.0.zip",
-                           "alternative":  false
+                           "alternative":  false,
+                           "signed_archive_sha256":  "cb65f1a30ff966997ec7a496393ce51f71c385c3f1c66f3dcbcb32cf55b72359",
+                           "signed_archive_filename":  "hmgapi-comfort-v1.2.0.zip"
                        },
                        {
                            "slot":  "firmware-dump",
@@ -108,12 +118,13 @@
                            "name":  "Firmware Dumper",
                            "sdk":  "03e6f251f9abb61b140ee46b4a29876ebd1de541",
                            "ci":  [
-                                      46518672956,
-                                      46518673218
+                                      46542372768
                                   ],
                            "handoff":  "SIGNING_HANDOFF.md",
                            "artifact":  "firmware-dumper-1.0.0.zip",
-                           "alternative":  false
+                           "alternative":  false,
+                           "signed_archive_sha256":  "f1c9c80fa1d4f332c9a44e5871e67753981fa2ee1d4e6f7599b9d83166d0fab8",
+                           "signed_archive_filename":  "firmware-dumper-1.0.0.zip"
                        },
                        {
                            "slot":  "menus",
@@ -126,11 +137,13 @@
                            "name":  "Engineering \u0026 Dealer Menus",
                            "sdk":  "daa083717f07565ba16dc8a4d26291b7d68d3bf4",
                            "ci":  [
-                                      46518786916
+                                      46542354717
                                   ],
                            "handoff":  "SIGNING_HANDOFF.md",
                            "artifact":  "engineering-dealer-menus-1.0.0-SIGNED-INTERNAL.zip",
-                           "alternative":  false
+                           "alternative":  false,
+                           "signed_archive_sha256":  "db8dc51fedd8e3ce69f93f6fa63e053adf5a9c6f60fdd67b60252babe4e98693",
+                           "signed_archive_filename":  "engineering-dealer-menus-1.0.0-SIGNED-INTERNAL.zip"
                        }
                    ]
 }
