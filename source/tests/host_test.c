@@ -724,7 +724,44 @@ int main(void) {
     CHECK("no features key (stream SETUP): reply unchanged", rep->n == 0);
     cpc_setup_hook(0, rep);
     CHECK("null request: nothing", rep->n == 0);
-    m_release(rep); m_release(req); m_release(req2); m_release(req3); m_release(kf);
+    m_release(rep);
+    {
+        Str *enabledKey = str("enabledFeatures");
+        rep = (Dict *)m_new_dict(0, 0, &cb_dkey, &cb_dval);
+        Arr *stock = (Arr *)m_new_arr(0, 0, &cb_arr);
+        const char *prior[] = {"uiContext", "vendorUnknown", "vehicleStateProtocol"};
+        for (int i=0; i<3; i++) { Str *v=str(prior[i]); m_append(stock,v); m_release(v); }
+        m_set(rep,enabledKey,stock); m_release(stock);
+        cpc_setup_hook(req,rep);
+        echo=g(rep,"enabledFeatures");
+        CHECK("Classic VSP: all OEM features preserved in order, no duplicate VSP",
+              echo && echo->n==3 && !strcmp(s_of(echo->v[0]),prior[0])
+              && !strcmp(s_of(echo->v[1]),prior[1]) && !strcmp(s_of(echo->v[2]),prior[2]));
+        FILE *uf=fopen(DIR "cpc-ultra","w");
+        if (uf) { fputs("2\n",uf); fclose(uf); }
+        cpc_setup_hook(req,rep);
+        echo=g(rep,"enabledFeatures");
+        CHECK("Themed Ultra: stock features retained, viewAreas and offered altScreen appended",
+              echo && echo->n==5 && !strcmp(s_of(echo->v[0]),prior[0])
+              && !strcmp(s_of(echo->v[1]),prior[1]) && !strcmp(s_of(echo->v[2]),prior[2])
+              && !strcmp(s_of(echo->v[3]),"viewAreas") && !strcmp(s_of(echo->v[4]),"altScreen"));
+        cpc_setup_hook(req,rep);
+        echo=g(rep,"enabledFeatures");
+        CHECK("Repeated negotiation: no duplicate NCPU features", echo && echo->n==5);
+        const Arr *before=echo;
+        cpc_setup_hook(req2,rep);
+        CHECK("No VSP offer: populated stock reply unchanged",g(rep,"enabledFeatures")==before);
+        remove(DIR "cpc-ultra");
+        m_release(rep);
+        rep=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+        Str *malformed=str("unexpected OEM value");
+        m_set(rep,enabledKey,malformed);m_release(malformed);
+        const void *old=g(rep,"enabledFeatures");
+        cpc_setup_hook(req,rep);
+        CHECK("Malformed OEM feature list: unchanged",g(rep,"enabledFeatures")==old);
+        m_release(rep);m_release(enabledKey);
+    }
+    m_release(req); m_release(req2); m_release(req3); m_release(kf);
     CHECK("no leaks after SETUP", live == 0);
 
     printf("-- M2: type 130 vehicle state stream SETUPs\n");
