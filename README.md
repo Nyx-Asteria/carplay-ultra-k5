@@ -15,7 +15,7 @@ Independent Kia K5 Gen5W_M CarPlay Ultra integration built on HMG-API, SafariFor
 | Android / display | 4.4.2 (API 19), 1920 × 720 |
 | Framework | HMG-API 1.1.0; Nemesis 1.17.1 target |
 | Package | nyx-carplay-ultra |
-| Required companion | [Nyx Wireless Projection](https://github.com/Nyx-Asteria/hmgapi-wireless-cp-aa), 1.0 family |
+| Required companion | [Nyx Wireless Projection](https://github.com/Nyx-Asteria/Nyx-Wireless-Projection), 1.0 family |
 
 Exact firmware fingerprints gate activation. Other firmware/vehicles are not supported by this reconstruction. Historical RC packages remain historical, not interchangeable with NCPU. Do not install internal development artifacts on the vehicle.
 
@@ -26,11 +26,18 @@ Exact firmware fingerprints gate activation. Other firmware/vehicles are not sup
 - Climate, seats, heated steering wheel, vehicle information, radio FM/HD/SXM and Bose integration: reconstruction and vehicle verification in progress.
 - Bounded session diagnostics and USB export; P1 projection loss investigation.
 - PPS 1.0.1 coordinates INFO ownership; Standalone TBT remains separate and NWP owns wireless transport and original API v2 StartSession.
-- Parked AirPlay is experimental, not a stable feature claim.
+- Parked AirPlay and FileTransfer are archived research, inactive in stable 1.0. No new wallpaper or theme-selector claims.
 
 See [roadmap](ROADMAP.md), [settings audit](SETTINGS_AUDIT.md), [handoff](HANDOFF.md), [projection-loss investigation](docs/projection-loss-investigation.md), and [CI](.github/workflows/development-regression.yml). No public RC train; stable release requires signed exact-source artifacts, paired companion validation and parked vehicle acceptance.
 
 StartSession event-driven redesign is deferred to 1.1.0, first tested in matched internal 1.1.0-StS-log builds; the existing 1.0 consumer retains the historical optional request. No API v3.
+
+## Planned distribution
+- **NCPU Required Bundle**: NCPU and stable NWP.
+- **Nyx Complete Bundle**: those two plus Comfort & Startup, Standalone TBT, Phone Projection Scaling, Firmware Dumper, and Engineering & Dealer Menus.
+- Individual signed packages remain independently versioned. Comfort, STBT and PPS are optional. The SPP timing experiment is an internal NWP alternative, never in either stable bundle.
+
+All archives must be independently signed and verified; HMG-API and Nemesis are external prerequisites. Extract the outer ZIP and install the individual mod archives through the supported manager. See [installation](docs/installation-1.0.md), [candidate changelog](CHANGELOG.md), [vehicle acceptance](docs/vehicle-acceptance-1.0.md), and [distribution pipeline](docs/coordinated-signing.md). No public release or current vehicle pass is claimed.
 
 ## Credits
 
