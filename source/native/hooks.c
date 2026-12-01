@@ -933,6 +933,8 @@ __attribute__((visibility("hidden"))) void cpc_info_hook(CF info) {
     add_features(info);
     add_video_playback(info);
     save_airplay(info);
+    if (read_number(DIR "cpc-diagnostic") == 1)
+        LOG("cp-climate: NCPU INFO requested=%d applied=%d panels=%d scale=%d\n", mode, ultra, (int)panels, pct);
     LOG("cp-climate: /info has vehicleStateProtocolInfo (%d bytes), %d displayPanels, %s, dock edge %d, CarPlay size %d%%, sourceVersion %s, LIVI display extras %s, instrument panel mode %d (0 off, 1 full, 2 no showsInstruments, 3 no plugin, 4 plugin on main, 5 plugin with stream), view areas %d (start %s), Ultra virtual cluster %s\n",
         (int)VSPI_LEN, (int)panels, area ? "a viewArea" : "no viewArea added", edge, pct, newer ? "950.7.1" : "stock", extras ? "on" : "off", cluster, wide ? 2 : 1, wide == 2 ? "right" : "whole", ultra == 2 ? "1920x720 (type 111, theme display ids)" : ultra ? "800x480 (type 111)" : "off");
 }
@@ -999,6 +1001,22 @@ __attribute__((visibility("hidden"))) void cpc_setup_hook(CF request, CF reply) 
     if (extra)
         LOG("cp-climate: SETUP extra features experiment: videoPlayback %s, hevc %s\n",
             (extra & 1) ? (video ? "enabled" : "not offered") : "off", (extra & 2) ? (hevc ? "enabled" : "not offered") : "off");
+    if (read_number(DIR "cpc-diagnostic") == 1) {
+        unsigned mask = 0;
+        for (CFIndex i = 0, total = count(features); i < total; i++) {
+            CF f = at(features,i);
+            if (equal(f,&K_vsp)) mask |= 1;
+            if (equal(f,&K_altScreen)) mask |= 2;
+            if (equal(f,&K_viewAreas)) mask |= 4;
+            if (equal(f,&K_uiSync)) mask |= 8;
+            if (equal(f,&K_iapChannel)) mask |= 16;
+            if (equal(f,&K_videoPlayback)) mask |= 32;
+            if (equal(f,&K_hevc)) mask |= 64;
+        }
+        LOG("cp-climate: NCPU SETUP offered=%d enabled=%d count=%d\n",
+            found | (alt<<1) | (areas<<2) | (sync<<3) | (iap<<4) | (video<<5) | (hevc<<6),
+            (int)mask, (int)count(features));
+    }
     put(reply, &K_enabledFeatures, features);
     LOG("cp-climate: SETUP merged OEM enabledFeatures; NCPU contributions [vehicleStateProtocol%s%s%s%s%s%s]\n",
         ultra ? ", viewAreas" : "", ultra && alt ? ", altScreen" : "", iapx && iap ? ", iAPChannel" : "",

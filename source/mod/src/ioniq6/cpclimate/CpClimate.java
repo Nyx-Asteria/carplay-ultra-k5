@@ -26,13 +26,6 @@ import java.util.Set;
  */
 public final class CpClimate extends ModEntry {
     static final String DIPO = "com.daudio.app.dipo";
-    /** the session's stream SETUPs come in after it has started */
-    static final long COPY_DELAY_MS = 5000;
-    static final int MAX_LINES = 600;
-    /** log entries copied into HMG-API's saved log: the patched SETUP log, ours, DiPO's stream refusals */
-    static final String[] MARKS = { "Setting up session", "cp-climate", "Unsupported stream type",
-            "Command '", "Request accessory UI", "ChangeModeBorrow", "ChangeModeUnborrow", "Modes changed" };
-
     private boolean targetVerified;
     private boolean themePreflight;
     private final ThemeContribution theme = new ThemeContribution();
@@ -69,9 +62,8 @@ public final class CpClimate extends ModEntry {
     }
 
     static ModContext mod;
-    static final Set<String> copied = new HashSet<String>();
-    static boolean busy;
     static volatile long sessionGeneration;
+    private static volatile NcpuDiagnostics diagnostics;
     static volatile long sessionStartedElapsed=-1;
     static volatile boolean sessionActive;
     static CarPlayMedia media;
@@ -126,6 +118,11 @@ public final class CpClimate extends ModEntry {
         mod = m;
         File dir = app.context != null ? app.context.getFilesDir() : new File("/data/data/" + DIPO + "/files");
         ClimateMap.loadSetpoints(new File(dir, "cpc-setpoints"));
+        final NcpuDiagnostics diagnostic=new NcpuDiagnostics(m,dir);
+        diagnostics=diagnostic;
+        diagnostic.lifecycle("verified DiPO startup");
+        writeFlag(dir,"cpc-diagnostic",diagnostic.captureEnabled(),"native diagnostic capture");
+        diagnostic.startNative();
         {
             // RC7 sidebar pairing on the RC5 core; no new theme features.
             UltraProfile profile = UltraProfile.select(targetVerified, m.enabled(),
@@ -169,15 +166,11 @@ public final class CpClimate extends ModEntry {
 
             // M2: the vehicle state data streams the native SETUP handler sends the phone to;
             // M3: answered from one VehicleState the two lanes share
-            VsChannel.Log log = new VsChannel.Log() {
-                @Override
-                public void log(String msg) {
-                    mod.log(msg);
-                }
-            };
+            VsChannel.Log log = diagnostic;
             VehicleState[] state = new VehicleState[1];
             VsChannel[] lanes = new VsChannel[2];
             for (int lane = 0; lane < 2; lane++) lanes[lane] = new VsChannel(lane, dir, log, state, lanes);
+            if(diagnostic.captureEnabled())new ProjectionObservation(app.context,diagnostic,lanes).start();
 
             // M4: the car's climate on CarPlay both ways (CarClimate reads it and sends the phone's changes)
             CarClimate.configureTestSwitches(m);
@@ -212,6 +205,7 @@ public final class CpClimate extends ModEntry {
                 VehicleState.vehiclePage = vehicle.page;
             } else { VehicleState.vehiclePage = null; m.log("[vehicle] page disabled or context unavailable"); }
             if (!writeVspi(dir, log)) { m.log("[native] dynamic schema unavailable; patch withheld"); return; }
+            diagnostic.lifecycle("dynamic schema written; native recipe requested");
             m.nativePatch(app, "libCarPlayCore.so");
             m.log("[climate] profile=K5 front heat/vent -3..3, rear seats=false, ambient=false");
             CarClimate car = climate ? new CarClimate(state, lanes, log) : null;
@@ -311,8 +305,8 @@ public final class CpClimate extends ModEntry {
                 VsChannel.publishEpoch(sessionGeneration,false);
                 if (media != null) media.ended(p.thisObject);
                 VideoMessages.stopEngine("session finalized");
+                diagnostic.endObserved("DiPO finalization callback; initiating cause unknown");
                 m.log("[session] finalized");
-                copyLater(COPY_DELAY_MS);
             }
         };
         m.hook(app.classLoader, "dipo.carplay.session_started", new MethodHook() {
@@ -322,11 +316,11 @@ public final class CpClimate extends ModEntry {
                 sessionStartedElapsed=android.os.SystemClock.elapsedRealtime();
                 sessionActive = true;
                 VsChannel.publishEpoch(sessionGeneration,true);
+                diagnostic.start(sessionGeneration);
                 if (media != null) media.started(p.thisObject);
                 m.log("[session] started generation=" + sessionGeneration);
                 IapBridge.carPlay = p.thisObject;
                 VideoUi.install(p.thisObject, app.classLoader);
-                copyLater(COPY_DELAY_MS);
             }
         });
         m.hook(app.classLoader, "dipo.carplay.session_finalized", copy);
@@ -359,7 +353,7 @@ public final class CpClimate extends ModEntry {
     }
 
     @Override public void onEnabled(ModContext m, boolean enabled) {
-        if (!enabled) { sessionActive = false; sessionGeneration++; VsChannel.publishEpoch(sessionGeneration,false); theme.unregister(m); VideoMessages.stopEngine("mod disabled"); }
+        if (!enabled) { sessionActive = false; sessionGeneration++; VsChannel.publishEpoch(sessionGeneration,false); theme.unregister(m); VideoMessages.stopEngine("mod disabled"); NcpuDiagnostics d=diagnostics;if(d!=null)d.finish("mod disabled"); }
         m.log("[runtime] enabled=" + enabled + "; restart required to change advertised capabilities");
     }
 
@@ -464,72 +458,4 @@ public final class CpClimate extends ModEntry {
         }
     }
 
-    static synchronized void copyLater(final long delay) {
-        if (busy) return;
-        busy = true;
-        new Thread("cp-climate") {
-            @Override
-            public void run() {
-                try {
-                    Thread.sleep(delay);
-                    copy();
-                } catch (Throwable t) {
-                    mod.error("copying the CarPlay lines", t);
-                } finally {
-                    synchronized (CpClimate.class) { busy = false; }
-                }
-            }
-        }.start();
-    }
-
-    /** DiPO's own TccCarPlay lines: an entry spans several lines that share one header */
-    static synchronized void copy() throws Exception {
-        Process p = Runtime.getRuntime().exec(new String[] { "logcat", "-d", "-v", "threadtime", "-s", "TccCarPlay:*" });
-        List<String> lines = new ArrayList<String>();
-        BufferedReader in = new BufferedReader(new InputStreamReader(p.getInputStream()));
-        try {
-            String l;
-            while ((l = in.readLine()) != null) lines.add(l);
-        } finally {
-            in.close();
-            p.destroy();
-        }
-        int sent = 0, entries = 0;
-        boolean streams130 = false;
-        for (int i = 0; i < lines.size() && sent < MAX_LINES; i++) {
-            String l = lines.get(i);
-            if (!marked(l)) continue;
-            String head = header(l);
-            if (head == null || !copied.add(head)) continue;
-            entries++;
-            for (int j = i; j < lines.size() && sent < MAX_LINES && head.equals(header(lines.get(j))); j++) {
-                String body = lines.get(j).substring(head.length());
-                if (body.contains("\"type\" : 130") || body.contains("stream type: 130")) streams130 = true;
-                // Do not copy arbitrary SETUP payloads: they can contain device identifiers or session keys.
-                if (body.contains("Unsupported stream type") || body.contains("Modes changed"))
-                    mod.log("[projection] " + (body.contains("Unsupported stream type") ? "unsupported stream reported" : "mode transition reported"));
-                sent++;
-            }
-        }
-        if (entries > 0) {
-            mod.log("CP copied " + entries + " entr" + (entries == 1 ? "y" : "ies") + ", " + sent + " line(s); type 130 streams "
-                    + (streams130 ? "ASKED FOR" : "not seen"));
-        }
-    }
-
-    static boolean marked(String l) {
-        for (String m : MARKS) if (l.contains(m)) return true;
-        return false;
-    }
-
-    /** "11-07 12:44:01.930  1363  1363 " from a threadtime line, or null */
-    static String header(String l) {
-        if (l.length() < 31 || l.charAt(2) != '-' || l.charAt(5) != ' ') return null;
-        int k = 18;
-        for (int f = 0; f < 2; f++) {
-            while (k < l.length() && l.charAt(k) == ' ') k++;
-            while (k < l.length() && Character.isDigit(l.charAt(k))) k++;
-        }
-        return k < l.length() ? l.substring(0, k + 1) : null;
-    }
 }
