@@ -10,6 +10,7 @@ on:
         default: false
 permissions:
   contents: read
+  actions: read
 jobs:
   native-regression:
     runs-on: ubuntu-24.04
@@ -181,7 +182,7 @@ jobs:
           bash source/tools/package-ncpu.sh "$sdk" "$work/author" "$uuid" "$PWD/out/core" "$PWD/out/native" "$PWD/out/disposable"
           python3 source/tests/bundle-assembly-test.py "$sdk"
       - name: Sign exact NCPU internal candidate
-        if: github.event_name == 'workflow_dispatch' && inputs.sign_internal && github.ref == 'refs/heads/1.0'
+        if: github.ref == 'refs/heads/1.0' && ((github.event_name == 'workflow_dispatch' && inputs.sign_internal) || (github.event_name == 'push' && github.event.head_commit.message == 'Freeze NCPU 1.0.0 internal signed candidate'))
         env:
           MOD_KEY: ${{ secrets.MOD_KEY }}
           MOD_KEY_PUB: ${{ secrets.MOD_KEY_PUB }}
@@ -198,8 +199,56 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           bash source/tools/package-ncpu.sh "$PWD/out/sdk" "$work/author" "$uuid" "$PWD/out/core" "$PWD/out/native" "$PWD/out/signed-ncpu"
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.sign_internal && github.ref == 'refs/heads/1.0'
+        if: github.ref == 'refs/heads/1.0' && ((github.event_name == 'workflow_dispatch' && inputs.sign_internal) || (github.event_name == 'push' && github.event.head_commit.message == 'Freeze NCPU 1.0.0 internal signed candidate'))
         with:
           name: ncpu-SIGNED-INTERNAL-${{ github.sha }}
           path: out/signed-ncpu/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/1.0' && ((github.event_name == 'workflow_dispatch' && inputs.sign_internal) || (github.event_name == 'push' && github.event.head_commit.message == 'Freeze NCPU 1.0.0 internal signed candidate'))
+        with:
+          name: ncpu-bundle-sdk-${{ github.sha }}
+          path: |
+            out/sdk/BUILD
+            out/sdk/VERSION
+            out/sdk/lib/hmgapi-engine.jar
+          if-no-files-found: error
+  assemble-internal:
+    needs: test
+    if: github.ref == 'refs/heads/1.0' && ((github.event_name == 'workflow_dispatch' && inputs.sign_internal) || (github.event_name == 'push' && github.event.head_commit.message == 'Freeze NCPU 1.0.0 internal signed candidate'))
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ncpu-SIGNED-INTERNAL-${{ github.sha }}
+          path: out/signed-ncpu
+      - uses: actions/download-artifact@v4
+        with:
+          name: ncpu-bundle-sdk-${{ github.sha }}
+          path: out/sdk
+      - name: Retrieve exact independent companion artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! python3 source/tools/download-companions.py out/companions; then
+            echo 'Cross-repository artifact retrieval failed. Use owner-authenticated local assembly as documented; the independently signed NCPU artifact remains available.' >&2
+            exit 1
+          fi
+      - name: Verify and assemble both internal bundles
+        run: |
+          set -euo pipefail
+          python3 source/tools/assemble-bundles.py --inputs out/companions --ncpu out/signed-ncpu --sdk out/sdk --output out/verified-internal
+          (cd out/verified-internal && sha256sum --strict -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nyx-VERIFIED-INTERNAL-DISTRIBUTION-${{ github.sha }}
+          path: out/verified-internal/
           if-no-files-found: error

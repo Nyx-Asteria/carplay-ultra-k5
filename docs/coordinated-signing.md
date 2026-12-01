@@ -20,3 +20,12 @@ If owner already has the seven verified archives, place each at inputs/<slot>/<s
 - comfort: [cd1edc5](https://github.com/Nyx-Asteria/hmgapi-comfort/tree/cd1edc5474847032660fa406f90c55adc30dc0f8), [signed run 46542338626](https://github.com/Nyx-Asteria/hmgapi-comfort/actions/runs/46542338626), [handoff](https://github.com/Nyx-Asteria/hmgapi-comfort/blob/cd1edc5474847032660fa406f90c55adc30dc0f8/SIGNING_HANDOFF.md).
 - firmware-dump: [6fc9c7b](https://github.com/Nyx-Asteria/Firmware-Dump/tree/6fc9c7b3950927ca68e459283caac3bf20016095), [signed run 46542372768](https://github.com/Nyx-Asteria/Firmware-Dump/actions/runs/46542372768), [handoff](https://github.com/Nyx-Asteria/Firmware-Dump/blob/6fc9c7b3950927ca68e459283caac3bf20016095/SIGNING_HANDOFF.md).
 - menus: [d74e80a](https://github.com/Nyx-Asteria/Engineering-and-Dealer-Menus/tree/d74e80ab76bcdbcf68dfc3d50a685176bade6f83), [signed run 46542354717](https://github.com/Nyx-Asteria/Engineering-and-Dealer-Menus/actions/runs/46542354717), [handoff](https://github.com/Nyx-Asteria/Engineering-and-Dealer-Menus/blob/d74e80ab76bcdbcf68dfc3d50a685176bade6f83/SIGNING_HANDOFF.md).
+
+## Final freeze workflow
+The exact 1.0 push commit message `Freeze NCPU 1.0.0 internal signed candidate` is an explicit one-time internal signing trigger. Ordinary pushes still run only disposable staging tests; permanent signer steps run after all native and Java regressions and synthetic assembly tests pass. No publication. The separate assembly job uses the read-only workflow token to try cross-repository artifact downloads; access is not assumed. If blocked, download the signed NCPU artifact and the `ncpu-bundle-sdk-<SHA>` verifier subset from that successful run, then use authenticated `gh` locally. From the exact freeze checkout:
+
+```sh
+bash source/tools/finalize-internal.sh <workflow-run-id> /path/to/output
+```
+
+This retrieves both artifacts, verifies their workflow SHA, obtains the seven pinned companion archives and verifies/assembles both bundles. The output directory must not exist. No private key material required or publication performed. If a run fails before signing, fix and revalidate before explicitly authorizing a new signed candidate.

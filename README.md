@@ -37,7 +37,7 @@ StartSession event-driven redesign is deferred to 1.1.0, first tested in matched
 - **Nyx Complete Bundle**: those two plus Comfort & Startup, Standalone TBT, Phone Projection Scaling, Firmware Dumper, and Engineering & Dealer Menus.
 - Individual signed packages remain independently versioned. Comfort, STBT and PPS are optional. The SPP timing experiment is an internal NWP alternative, never in either stable bundle.
 
-All archives must be independently signed and verified; HMG-API and Nemesis are external prerequisites. Extract the outer ZIP and install the individual mod archives through the supported manager. See [installation](docs/installation-1.0.md), [candidate changelog](CHANGELOG.md), [vehicle acceptance](docs/vehicle-acceptance-1.0.md), and [distribution pipeline](docs/coordinated-signing.md). No public release or current vehicle pass is claimed.
+All archives must be independently signed and verified; HMG-API and Nemesis are external prerequisites. Extract the outer ZIP and install the individual mod archives through the supported manager. See [installation](docs/installation-1.0.md), [candidate changelog](CHANGELOG.md), [vehicle acceptance](docs/vehicle-acceptance-1.0.md), and [distribution pipeline](docs/coordinated-signing.md). Runtime source frozen for internal 1.0.0 candidate; no public release or current vehicle pass is claimed.
 
 ## Credits
 
