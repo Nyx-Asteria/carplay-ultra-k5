@@ -286,6 +286,48 @@ int main(void) {
     m_release(info);
     CHECK("every object released (no leak, no double free)", live == 0);
 
+    printf("-- scaling-only INFO ownership with all NCPU features off\n");
+    {
+        FILE *mode=fopen(DIR "cpc-runtime","w");fputs("1\n",mode);fclose(mode);
+        for(int pct=50;pct<=100;pct+=5){
+            FILE *f=fopen(DIR "cpc-size","w");fprintf(f,"%d\n",pct);fclose(f);
+            Dict *si=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+            Arr *sd=(Arr *)m_new_arr(0,0,&cb_arr);
+            Dict *sm=display("main",1920,720,292,110),*second=display("second",800,480,100,60);
+            Arr *areas=(Arr *)m_new_arr(0,0,&cb_arr);
+            Str *ak=str("viewAreas");m_set(sm,ak,areas);m_release(ak);m_release(areas);
+            m_append(sd,sm);m_release(sm);m_append(sd,second);m_release(second);
+            Str *key=str("displays");m_set(si,key,sd);m_release(key);m_release(sd);
+            cpc_info_hook(si);
+            const Arr *ds=g(si,"displays");
+            CHECK("scaling-only physical size and untouched pixels",ds&&ds->n==2
+                &&n_of(g(ds->v[0],"widthPhysical"))==(292*100+pct/2)/pct
+                &&n_of(g(ds->v[0],"heightPhysical"))==(110*100+pct/2)/pct
+                &&n_of(g(ds->v[0],"widthPixels"))==1920);
+            CHECK("existing areas and secondary display untouched",g(ds->v[0],"viewAreas")==areas&&ds->v[1]==second);
+            CHECK("scaling-only no vehicle schema, panels, features or alternate display",si->n==1&&!g(si,"vehicleStateProtocolInfo")&&!g(si,"displayPanels"));
+            Dict *reply=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+            Dict *request=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+            Arr *offers=(Arr *)m_new_arr(0,0,&cb_arr);
+            Str *vsp=str("vehicleStateProtocol");m_append(offers,vsp);m_release(vsp);
+            Str *fk=str("features");m_set(request,fk,offers);m_release(fk);m_release(offers);
+            cpc_setup_hook(request,reply);
+            CHECK("scaling-only refuses even explicit VSP offer",reply->n==0&&cpc_stream_hook(0,si,reply,130)==0&&cpc_stream_hook(0,si,reply,111)==0);
+            m_release(request);m_release(reply);m_release(si);
+            CHECK("scaling-only no leak",live==0);
+        }
+        const char *invalid_modes[]={"0\n","9\n","2junk","1",""};
+        for(unsigned i=0;i<sizeof invalid_modes/sizeof invalid_modes[0];i++){
+            FILE *f=fopen(DIR "cpc-runtime","w");fputs(invalid_modes[i],f);fclose(f);
+            Dict *empty=(Dict *)m_new_dict(0,0,&cb_dkey,&cb_dval);
+            cpc_info_hook(empty);
+            CHECK("stock or malformed mode does not add schema",empty->n==0);
+            CHECK("stock or malformed mode refuses stream",cpc_stream_hook(0,empty,empty,130)==0);
+            m_release(empty);
+        }
+        remove(DIR "cpc-size");remove(DIR "cpc-runtime");
+    }
+
     printf("-- /info with a CarPlay size of 80 %%\n");
     {
         FILE *f = fopen(DIR "cpc-size", "w");
