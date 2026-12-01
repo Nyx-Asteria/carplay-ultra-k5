@@ -37,8 +37,27 @@ final class ClimateMap {
     static final double LO = 16.0, HI = 32.5;
     static final int TEMP_NORMAL = 0xffff;
 
+    /** Atomic DATC callback snapshot: no mixed fields from successive callbacks. */
+    static final class TemperatureSample {
+        final float driverC;
+        final int driverState;
+        final PassengerTempTrace.Sample passenger;
+        TemperatureSample(float dc,int ds,float pc,float pf,int ps,long at) {
+            driverC=dc;driverState=ds;passenger=new PassengerTempTrace.Sample(pc,pf,ps,at);
+        }
+    }
+
     /** one reading of the car */
     static final class Reading {
+        TemperatureSample temperatureSample;
+        void applyTemperatureSample(TemperatureSample s) {
+            temperatureSample=s;
+            driverC=s==null?Float.NaN:s.driverC;
+            driverState=s==null?-1:s.driverState;
+            passengerC=s==null?Float.NaN:s.passenger.c;
+            passengerF=s==null?Float.NaN:s.passenger.f;
+            passengerState=s==null?-1:s.passenger.state;
+        }
         float on = Float.NaN, auto = Float.NaN, ac = Float.NaN, defrost = Float.NaN, intake = Float.NaN;
         float fan = Float.NaN, mode = Float.NaN, driverF = Float.NaN, passengerRaw = Float.NaN, sync = Float.NaN;
         /** from the temperature callback: °C, °F and the display state, or NaN before the first one */
@@ -421,11 +440,11 @@ final class ClimateMap {
                 out.add(new Command(VR, 9, 1, 0));
                 out.add(new Command(VR, 11, 1, 0));
                 out.add(fan(8));
-            } else if (iid == DRIVER_TARGET && v instanceof Double) {
+            } else if (iid == DRIVER_TARGET && validTemperatureRequest(v,unit)) {
                 // °C: the stock screen's call (setVRClimateStatus only takes whole degrees); not yet tried on a car
                 out.add(celsius ? new Command(FRONT, FRONT_DRIVER_C, celsiusRaw((Double) v), 0)
                         : new Command(VR, 2, toFahrenheit((Double) v), FAHRENHEIT));
-            } else if (iid == PASSENGER_TARGET && v instanceof Double) {
+            } else if (iid == PASSENGER_TARGET && validTemperatureRequest(v,unit)) {
                 // setVRClimateStatus's passenger path names a signal the car doesn't have; the stock screen's call
                 out.add(celsius ? new Command(FRONT, FRONT_PASSENGER_C, celsiusRaw((Double) v), 0)
                         : new Command(FRONT, FRONT_PASSENGER_F, toFahrenheit((Double) v) - 56, 0));
@@ -447,6 +466,26 @@ final class ClimateMap {
         return out;
     }
 
+    static boolean validTemperatureRequest(Object value,int unit) {
+        return (unit==CELSIUS || unit==FAHRENHEIT) && value instanceof Double
+                && !Double.isNaN((Double)value) && !Double.isInfinite((Double)value);
+    }
+
+    /** Unit encoded in the existing OEM command; zero for non-temperature writes. */
+    static int commandTemperatureUnit(Command c) {
+        if(c.kind==FRONT) {
+            if(c.a==FRONT_DRIVER_C || c.a==FRONT_PASSENGER_C)return CELSIUS;
+            if(c.a==FRONT_PASSENGER_F)return FAHRENHEIT;
+        }
+        if(c.kind==VR && c.a==2 && c.c==FAHRENHEIT)return FAHRENHEIT;
+        return 0;
+    }
+
+    static boolean temperatureUnitMatches(Command c,int actual) {
+        int expected=commandTemperatureUnit(c);
+        return expected==0 || expected==actual;
+    }
+
     static void addSeatCommand(List<Command> out, Map<Long,Object> written, Map<Long,Object> now,
                                int code, long heatLevel, long heatOn, long ventLevel, long ventOn) {
         boolean separate = extras && !cooling();
@@ -456,7 +495,17 @@ final class ClimateMap {
         Command vent = !separate ? null : written.containsKey(ventLevel)
                 ? ventSeat(code, false, written.get(ventLevel), now.get(ventLevel), now.get(heatLevel))
                 : ventSeat(code, true, written.get(ventOn), now.get(ventLevel), now.get(heatLevel));
-        if (separate && heat != null && heat.b == 2 && number(now.get(ventLevel), 0) > 0) heat = null;
+        // RC12 retained-level correction: an explicit power-off in the same
+        // request is not an activation. Preserve independent single-level writes.
+        boolean heatOff = separate && Boolean.FALSE.equals(written.get(heatOn));
+        boolean ventOff = separate && Boolean.FALSE.equals(written.get(ventOn));
+        if (heatOff && ventOff) {
+            out.add(new Command(SEAT,code,2,0));
+            return;
+        }
+        if (heatOff) heat = seat(code,true,false,now.get(heatLevel));
+        if (ventOff) vent = ventSeat(code,true,false,now.get(ventLevel),now.get(heatLevel));
+        if (separate && heat != null && heat.b == 2 && number(now.get(ventLevel), 0) > 0 && !ventOff) heat = null;
         // If both modes request activation, prefer an explicit nonzero level over
         // an On-only request; reject genuinely ambiguous dual activation.
         if (heat != null && heat.b != 2 && vent != null && vent.b != 2) {
