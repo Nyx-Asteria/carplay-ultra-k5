@@ -310,6 +310,7 @@ public final class CpClimate extends ModEntry {
                     sessionGeneration++;
                     VsChannel.publishEpoch(sessionGeneration,false);
                     retireAuxiliary();
+                    if(CarAudio.instance!=null)CarAudio.instance.revoke();
                     if (media != null) media.ended(p.thisObject);
                     diagnostic.endObserved("DiPO finalization callback; initiating cause unknown");
                     m.log("[session] finalized");
@@ -330,6 +331,7 @@ public final class CpClimate extends ModEntry {
                     sessionActive = true;
                     VsChannel.publishEpoch(sessionGeneration,true);
                     retireAuxiliary();
+                    if(CarAudio.instance!=null)CarAudio.instance.revoke();
                     diagnostic.start(sessionGeneration);
                     diagnostic.owned(VsChannel.currentEpoch(),"[projection-lifecycle] start transport_raw="+callbackInt(p.args));
                     if (media != null) media.started(p.thisObject);
@@ -375,6 +377,7 @@ public final class CpClimate extends ModEntry {
                 Object old=lifecycle.clear();
                 sessionActive=false;sessionGeneration++;VsChannel.publishEpoch(sessionGeneration,false);
                 retireAuxiliary();
+                if(CarAudio.instance!=null)CarAudio.instance.revoke();
                 if(media!=null&&old!=null)media.ended(old);
                 NcpuDiagnostics d=diagnostics;if(d!=null)d.finish("mod disabled");
             }
