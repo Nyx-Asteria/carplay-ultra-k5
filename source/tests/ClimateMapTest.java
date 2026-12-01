@@ -20,6 +20,7 @@ public class ClimateMapTest {
         ClimateMap.Reading r = new ClimateMap.Reading();
         r.on = on; r.auto = auto; r.ac = ac; r.defrost = defrost; r.intake = intake;
         r.fan = fan; r.mode = mode; r.driverF = driverF; r.passengerRaw = passengerRaw; r.sync = 0;
+        r.unit=ClimateMap.FAHRENHEIT;
         return r;
     }
 
@@ -95,6 +96,12 @@ public class ClimateMapTest {
         check("dual, callback invalid: passenger from the raw code (24 = 26.0 °C)", Double.valueOf(26.0).equals(ClimateMap.toCarPlay(r).get(ClimateMap.PASSENGER_TARGET)));
         check("LO and HI at the ends", ClimateMap.temperature(15.0) == 16.0 && ClimateMap.temperature(16.4) == 16.5
                 && ClimateMap.temperature(33.0) == 32.5 && ClimateMap.temperature(22.26) == 22.5);
+        r.unit=-1;r.driverSeat=8;
+        v=ClimateMap.toCarPlay(r);
+        check("unknown unit withholds both temperature targets but retains seat feedback",
+                !v.containsKey(ClimateMap.DRIVER_TARGET)&&!v.containsKey(ClimateMap.PASSENGER_TARGET)
+                &&Long.valueOf(3).equals(v.get(ClimateMap.DRIVER_SEAT_LEVEL)));
+        check("nonfinite raw value withheld",!ClimateMap.known(Float.POSITIVE_INFINITY));
         // seats
         r = car(1, 0, 0, 0, 2, 3, 2, 77, 0);
         r.driverSeat = 8; r.passengerSeat = 2;

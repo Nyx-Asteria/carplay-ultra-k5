@@ -101,11 +101,12 @@ final class ClimateMap {
         if (r.rearDefog >= 0) v.put(REAR_WINDOW_HEATING, r.rearDefog == 1 ? 1L : 0L);
         if (known(r.intake)) v.put(RECIRCULATION, r.intake == 1);
         if (known(r.mode)) vents(v, (int) r.mode);
+        boolean unitKnown=r.unit==CELSIUS||r.unit==FAHRENHEIT;
         boolean celsius = r.unit == CELSIUS;
         // with the climate off the car reports 17.0 (its LO) and display state 0xff instead of its setpoint
         // (2026-11-10: 21.5 while on, 17.0/ff once off), so the last setpoint seen while on is shown instead
         boolean off = known(r.on) && r.on != 1;
-        Double driver = off ? lastDriver
+        Double driver = !unitKnown ? null : off ? lastDriver
                 : known(r.driverF) ? Double.valueOf(celsius ? temperature(r.driverF) : fahrenheit(r.driverF))
                 : r.driverState == TEMP_NORMAL && known(r.driverC) ? Double.valueOf(temperature(r.driverC)) : null;
         if (!off && driver != null) remember(driver, lastPassenger);
@@ -127,7 +128,7 @@ final class ClimateMap {
                 v.put(PASSENGER_ON, r.on == 1 && zone);
                 v.put(PASSENGER_ZONE_ON, r.on == 1 && zone);
             }
-            Double passenger = synced ? driver
+            Double passenger = !unitKnown ? null : synced ? driver
                     : off ? (lastPassenger != null ? lastPassenger : driver)
                     : !zone ? null
                     : r.passengerState == TEMP_NORMAL && celsius && known(r.passengerC) ? Double.valueOf(temperature(r.passengerC))
@@ -136,7 +137,7 @@ final class ClimateMap {
             if (!off && zone && !synced && passenger != null) remember(lastDriver, passenger);
             if (passenger != null) v.put(PASSENGER_TARGET, passenger);
         }
-        if (off && blankWhenOff) blankTargets(v);
+        if (off && blankWhenOff && unitKnown) blankTargets(v);
         seat(v, r.driverSeat, DRIVER_SEAT_LEVEL, DRIVER_SEAT_ON);
         seat(v, r.passengerSeat, PASSENGER_SEAT_LEVEL, PASSENGER_SEAT_ON);
         if (extras && !VehicleState.coolingLayout) {
@@ -349,7 +350,7 @@ final class ClimateMap {
     }
 
     static boolean known(float f) {
-        return !Float.isNaN(f) && f >= 0;
+        return !Float.isNaN(f) && !Float.isInfinite(f) && f >= 0;
     }
 
     // ---- write side: what the phone wrote, as the car's own commands ----
