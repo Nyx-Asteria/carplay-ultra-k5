@@ -5,10 +5,15 @@
 #   sh mod/tools/video/fetch-libs.sh
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
-CENTRAL=https://repo1.maven.org/maven2
+CENTRAL=https://repo.maven.apache.org/maven2
 GOOGLE=https://dl.google.com/dl/android/maven2
 mkdir -p "$HERE/libs"
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+
+# Retry transient HTTP 429/5xx/network errors; keep checksum validation mandatory.
+download() {
+    curl -fsSL --retry 3 --retry-max-time 60 --connect-timeout 10 --max-time 90 "$@"
+}
 
 # out-file  repo  group/artifact path  version  sha256
 while read -r out repo path ver sum; do
@@ -17,10 +22,10 @@ while read -r out repo path ver sum; do
     if [ -f "$dest" ] && [ "$(shasum -a 256 "$dest" | cut -d' ' -f1)" = "$sum" ]; then continue; fi
     base=$(basename "$path")
     url="$repo/$path/$ver/$base-$ver"
-    if curl -fsSL "$url.jar" -o "$W/dl" 2>/dev/null; then
+    if download "$url.jar" -o "$W/dl"; then
         cp "$W/dl" "$dest"
     else
-        curl -fsSL "$url.aar" -o "$W/dl.aar"
+        download "$url.aar" -o "$W/dl.aar"
         (cd "$W" && rm -f classes.jar && unzip -q -o dl.aar classes.jar)
         cp "$W/classes.jar" "$dest"
     fi
