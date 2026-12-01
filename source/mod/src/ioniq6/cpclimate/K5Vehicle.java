@@ -39,8 +39,10 @@ final class K5Vehicle extends Thread implements VehiclePage.Listener {
         page.line("Vehicle", "range", "Fuel range", "fuelpump");
         page.line("Vehicle", "odometer", "Odometer", "road.lanes");
         add("home", "Car home screen", "house", new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
-        addPackage("hmgapi", "HMG-API", "puzzlepiece.extension", "hmgapi.app");
-        addPackage("nemesis", "NEMESIS Manager", "shippingbox", "com.nemesis.manager");
+        // HMG-API 1.1.0 declares MAIN but deliberately no LAUNCHER category.
+        // Recover the manifest-declared entry point from RC12, not a guessed launcher.
+        add("hmgapi", "HMG-API", "puzzlepiece.extension",
+                new Intent(Intent.ACTION_MAIN).setClassName("hmgapi.app", "hmgapi.app.MainActivity"));
         addPackage("settings", "Vehicle settings", "gearshape", "com.android.vehiclesettings");
         }
         radio = new K5Radio(context, mod, log);

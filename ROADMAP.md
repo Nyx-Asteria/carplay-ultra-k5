@@ -1,12 +1,12 @@
 # NCPU 1.0 roadmap — owner-approved scope
-Target 2022 Kia K5 EX USA DL322 Gen5W_M, Android 4.4.2 ARMv7, 1920x720, firmware 260507, HMG-API RC10/Nemesis 1.17.1. 260903 future evidence-only. Public release 1.0.0 only after vehicle acceptance; commit-identified internal artifacts, no RC train. Minor family branches 1.0, 1.1, etc.
+Target 2022 Kia K5 EX USA DL322 Gen5W_M, Android 4.4.2 ARMv7, 1920x720, firmware 260507, HMG-API 1.1.0/Nemesis 1.17.1. 260903 future evidence-only. Public release 1.0.0 only after vehicle acceptance; commit-identified internal artifacts, no RC train. Minor family branches 1.0, 1.1, etc.
 
 | Workstream | Weight | Acceptance |
 |---|---:|---|
 | Source audit | 10% | Provenance and per-subsystem decision |
 | Repository/NWP integration | 10% | New ID safe migration, verified API v2 and single serializer |
 | Projection/Ultra Sidebars | 20% | Fresh and existing pairing, Classic fallback, reconnect, native apps, Siri, virtual cluster; P1 exit-to-native projection-loss investigation |
-| Climate/vehicle | 15% | RC5 known-good behavior, driver/passenger seats and temps, physical feedback, vehicle shortcuts |
+| Climate/vehicle | 15% | RC5 known-good behavior, driver/passenger seats and temps, physical feedback, retained Home/HMG-API/Vehicle settings shortcuts (where resolvable), no Nemesis shortcut |
 | Independent volume | 10% | Classic, Ultra no sidebars, full Ultra; native UI outside CarPlay, safe fallback |
 | Radio/audio/Bose | 20% | Preserve tuning/seek/source switch, restore FM metadata, discovery, correct SXM ID mapping/metadata, HD and Bose |
 | Settings/logging/research | 10% | Eight proposed toggles, bounded single-switch logging/export, provenance of deferred work |
@@ -21,3 +21,5 @@ Release gate: exact NWP contract, no overlapping recipes, all advertised control
 Owner-approved (2026-11-30) high-priority cross-package investigation: projection loss with inactive iPhone media, native audio or silence. Test navigation-only traffic, correlate NCPU/NWP/STBT diagnostics and isolate teardown initiator. See [investigation](docs/projection-loss-investigation.md). No unverified idle workaround; no version rename.
 
 Cycle 6 companion contract: NWP 1.0 original API v2 and RC6 StartSession preparation, no event-driven redesign in 1.0.x. Matched internal 1.1.0-StS-log deferred until 1.1 workstream; independent request switch only for future comparison. PPS 1.0.1 supports new and legacy Ultra IDs. New package identity and final HMG-API SDK floor implemented; runtime integration and staged native payload provenance remain release gates.
+
+Owner scope update (2026-11-30): remove Nemesis shortcut for 1.0.0; retain manifest-confirmed explicit HMG-API MainActivity entry and validate actual launch/return while parked. Engineering Mode activities are an investigation/test item only, no advertised shortcut or assumed accessibility; respect existing OEM access restrictions. Not a release gate by itself. See HANDOFF.md.
