@@ -1,10 +1,10 @@
-# Nyx CarPlay Ultra
+<p align="center"><img src="artwork/tile.png" alt="Nyx CarPlay Ultra" width="600"></p>
 
 **Your Kia. Your CarPlay.**
 
 Independent Kia K5 Gen5W_M CarPlay Ultra integration built on HMG-API, SafariForest's CarPlay Ultra-Lite and LIVI.
 
-**1.0.0 development — not a published or installable stable release.** Reconstruction uses the historical RC5 foundation and selectively recovers verified later subsystem changes. CI does not establish vehicle compatibility.
+**1.0.0 — published, permanently signed vehicle-testing candidate.** Reconstruction uses the historical RC5 foundation and selectively recovers verified later subsystem changes. CI does not establish vehicle compatibility.
 
 ## Scope and compatibility
 
@@ -17,7 +17,7 @@ Independent Kia K5 Gen5W_M CarPlay Ultra integration built on HMG-API, SafariFor
 | Package | nyx-carplay-ultra |
 | Required companion | [Nyx Wireless Projection](https://github.com/Nyx-Asteria/Nyx-Wireless-Projection), 1.0 family |
 
-Exact firmware fingerprints gate activation. Other firmware/vehicles are not supported by this reconstruction. Historical RC packages remain historical, not interchangeable with NCPU. Do not install internal development artifacts on the vehicle.
+Exact firmware fingerprints gate activation. Other firmware/vehicles are not supported by this reconstruction. Historical RC packages remain historical, not interchangeable with NCPU. Use only the published signed testing packages for parked acceptance; do not install disposable development artifacts.
 
 ## Development priorities
 
@@ -32,12 +32,16 @@ See [roadmap](ROADMAP.md), [settings audit](SETTINGS_AUDIT.md), [handoff](HANDOF
 
 StartSession event-driven redesign is deferred to 1.1.0, first tested in matched internal 1.1.0-StS-log builds; the existing 1.0 consumer retains the historical optional request. No API v3.
 
-## Planned distribution
+## SPARK support
+
+Add [this repository](https://github.com/Nyx-Asteria/carplay-ultra-k5) in [SPARK](https://github.com/Nyx-Asteria/HMG-API-Utilities)'s Repositories page, or download the root [Spark-Manifest.json](Spark-Manifest.json) and import it using Import file. SPARK exposes only Nyx CarPlay Ultra from this repository and identifies Nyx Wireless Projection as its required companion. Other packages are distributed independently. Manual installation remains supported.
+
+## Distribution
 - **NCPU Required Bundle**: NCPU and stable NWP.
 - **Nyx Complete Bundle**: those two plus Comfort & Startup, Standalone TBT, Phone Projection Scaling, Firmware Dumper, and Engineering & Dealer Menus.
 - Individual signed packages remain independently versioned. Comfort, STBT and PPS are optional. The SPP timing experiment is an internal NWP alternative, never in either stable bundle.
 
-All archives must be independently signed and verified; HMG-API and Nemesis are external prerequisites. Extract the outer ZIP and install the individual mod archives through the supported manager. See [installation](docs/installation-1.0.md), [candidate changelog](CHANGELOG.md), [vehicle acceptance](docs/vehicle-acceptance-1.0.md), and [distribution pipeline](docs/coordinated-signing.md). Runtime source frozen for internal 1.0.0 candidate; no public release or current vehicle pass is claimed.
+All archives must be independently signed and verified; HMG-API and Nemesis are external prerequisites. Extract the outer ZIP and install the individual mod archives through the supported manager. See [installation](docs/installation-1.0.md), [candidate changelog](CHANGELOG.md), [vehicle acceptance](docs/vehicle-acceptance-1.0.md), and [distribution pipeline](docs/coordinated-signing.md). Runtime source frozen for the [published 1.0.0 testing candidate](../../releases/tag/v1.0.0); no current vehicle pass is claimed.
 
 ## Credits
 

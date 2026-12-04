@@ -1,7 +1,5 @@
 name: Development regression
 on:
-  push:
-    branches: ['1.0']
   workflow_dispatch:
     inputs:
       sign_internal:

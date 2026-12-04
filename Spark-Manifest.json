@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/Nyx-Asteria/carplay-ultra-k5",
+  "packages": [
+    {
+      "id": "nyx-carplay-ultra",
+      "internalId": "nyx-carplay-ultra",
+      "name": "Nyx CarPlay Ultra",
+      "author": "SafariForest / LIVI and cp-climate contributors",
+      "forkBy": "Nyx-Asteria",
+      "upstreamRepository": "https://github.com/SafariForest/carplay-ultra-lite-gen5w",
+      "description": "CarPlay Ultra integration for the Kia K5, featuring Ultra sidebars, native vehicle controls, climate integration, radio controls and vehicle information.",
+      "requires": [
+        {
+          "id": "nyx-wireless-projection",
+          "repository": "https://github.com/Nyx-Asteria/Nyx-Wireless-Projection"
+        }
+      ],
+      "conflicts": [
+        "egmp-carplay-ev-routing",
+        "cp-climate",
+        "carplay-ultra-lite-k5"
+      ],
+      "icon": "artwork/icon.png",
+      "tile": "artwork/tile.png",
+      "previews": []
+    }
+  ],
+  "distribution": [
+    {
+      "assetPattern": "nyx-carplay-ultra-*.zip",
+      "format": "standalone",
+      "packages": [
+        "nyx-carplay-ultra"
+      ]
+    }
+  ]
+}
