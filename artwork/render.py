@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Approved porcelain NCPU tile and free-floating instrument glyph."""
+"""Approved porcelain NCPU tile and standalone app squircle."""
 from pathlib import Path
 from io import BytesIO
 from PIL import Image, ImageDraw, ImageFont
@@ -15,8 +15,20 @@ glyph="""<svg xmlns="http://www.w3.org/2000/svg" width="154" height="154" viewBo
 </svg>"""
 def icon(size):
     return Image.open(BytesIO(cairosvg.svg2png(bytestring=glyph.encode(),output_width=size*S,output_height=size*S))).convert("RGBA")
-im=Image.new("RGBA",(256*S,256*S))
-g=icon(240)
+# Continuous-corner superellipse; transparent outside the app silhouette.
+def app_surface(color):
+    from math import sin,cos,pi,copysign
+    im=Image.new("RGBA",(1024,1024))
+    d=ImageDraw.Draw(im)
+    p=[]
+    for i in range(721):
+        t=2*pi*i/720
+        c,s=cos(t),sin(t)
+        p.append((512+496*copysign(abs(c)**0.5,c),512+496*copysign(abs(s)**0.5,s)))
+    d.polygon(p,fill=color)
+    return im
+im=app_surface("#F4F2EE")
+g=icon(206)
 g=g.crop(g.getbbox())
 im.alpha_composite(g,((im.width-g.width)//2,(im.height-g.height)//2))
 im.resize((256,256),Image.Resampling.LANCZOS).save(root/"icon.png")
