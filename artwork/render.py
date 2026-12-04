@@ -1,36 +1,36 @@
 #!/usr/bin/env python3
-"""Render approved NCPU icon and tile without generative imagery."""
+"""Approved porcelain NCPU tile and free-floating instrument glyph."""
 from pathlib import Path
+from io import BytesIO
 from PIL import Image, ImageDraw, ImageFont
+import cairosvg
 root=Path(__file__).resolve().parent
-S=1024/100
-im=Image.new("RGBA",(1024,1024))
-d=ImageDraw.Draw(im)
-blue="#859de3"
-purple="#b49af2"
-def b(x,y,w,h): return tuple(round(v*S) for v in (x,y,x+w,y+h))
-def rect(x,y,w,h,r,fill=None,outline=None,width=1):
-    d.rounded_rectangle(b(x,y,w,h),radius=round(r*S),fill=fill,outline=outline,width=round(width*S))
-def line(points,color,width):
-    q=[(round(x*S),round(y*S)) for x,y in points]
-    d.line(q,fill=color,width=round(width*S),joint="curve")
-    for x,y in points:
-        d.ellipse(b(x-width/2,y-width/2,width,width),fill=color)
-rect(4,22,92,56,7,outline=blue,width=3.5)
-for x in (20,80): line([(x,29),(x,71)],blue,1.8)
-for x in (12,88):
-    line([(x-3.5,37),(x,33),(x+3.5,37)],"#e99b8b",2.8)
-    line([(x-3.5,63),(x,67),(x+3.5,63)],blue,2.8)
-    line([(x-2.5,50),(x+2.5,50)],purple,2.8)
-for r in range(2):
-    for c in range(3):
-        rect(29+c*16,34+r*19,10,12,2.8,fill=blue if (r+c)%2==0 else purple)
-icon=im.resize((256,256),Image.Resampling.LANCZOS)
-icon.save(root/"icon.png")
-tile=Image.new("RGBA",(600,200),"#191b21")
-tile.alpha_composite(icon.resize((176,176),Image.Resampling.LANCZOS),(12,12))
-draw=ImageDraw.Draw(tile)
-font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",49)
-draw.text((196,76),"Nyx CarPlay",font=font,anchor="lm",fill="#f2f2f2")
-draw.text((196,130),"Ultra",font=font,anchor="lm",fill="#f2f2f2")
-tile.convert("RGB").save(root/"tile.png")
+S=4
+glyph="""<svg xmlns="http://www.w3.org/2000/svg" width="154" height="154" viewBox="0 0 154 154">
+<defs><linearGradient id="ultra" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#7358F5"/><stop offset=".5" stop-color="#ED619D"/><stop offset="1" stop-color="#FF9E51"/></linearGradient></defs>
+<path d="M33 116A58 58 0 1 1 121 116" fill="none" stroke="#DAD7D2" stroke-width="11" stroke-linecap="round"/>
+<path d="M33 116A58 58 0 1 1 132 66" fill="none" stroke="url(#ultra)" stroke-width="11" stroke-linecap="round"/>
+<path d="M77 45L102 103L77 91L52 103Z" fill="#27272B"/>
+<rect x="54" y="127" width="46" height="5" rx="2.5" fill="#DAD7D2"/>
+</svg>"""
+def icon(size):
+    return Image.open(BytesIO(cairosvg.svg2png(bytestring=glyph.encode(),output_width=size*S,output_height=size*S))).convert("RGBA")
+im=Image.new("RGBA",(256*S,256*S))
+g=icon(240)
+g=g.crop(g.getbbox())
+im.alpha_composite(g,((im.width-g.width)//2,(im.height-g.height)//2))
+im.resize((256,256),Image.Resampling.LANCZOS).save(root/"icon.png")
+tile=Image.new("RGBA",(600*S,200*S),"#F4F2EE")
+tile.alpha_composite(icon(154),(27*S,23*S))
+layer=Image.new("RGBA",tile.size)
+d=ImageDraw.Draw(layer)
+for label,y,size,color,face in [
+    ("Nyx CarPlay",72,47,"#27272B","DejaVuSans.ttf"),
+    ("Ultra",129,72,"#555864","DejaVuSans.ttf")
+]:
+    f=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/"+face,size*S)
+    d.text((390*S,y*S),label,font=f,anchor="mm",fill=color,stroke_width=S//2 if label=="Ultra" else 0,stroke_fill=color)
+b=layer.getbbox()
+assert b[0]>181*S and b[2]<600*S
+tile.alpha_composite(layer.crop(b),(b[0],(tile.height-(b[3]-b[1]))//2))
+tile.resize((600,200),Image.Resampling.LANCZOS).convert("RGB").save(root/"tile.png")
