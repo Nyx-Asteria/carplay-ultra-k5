@@ -1,3 +1,7 @@
+## 2026-12-15 — 1.0.1 recovery scope
+
+Target DL322 USA 260903 and HMG-API >=1.1.0. Correct manifest; remove global whole-binary fingerprint startup gates, retaining individual native patch-site verification. Preserve API v2 and current features. Initialize diagnostics before compatibility checks; retain detailed logs, split folders, standardized short/long names and [Status]/[Warning]/[Error] Core messages; update SPARK manifest to match actual output. Restore hosted PPS. Move original acceptance/reliability work to 1.0.2; Ultra Sidebars remains hard gate before 1.1.0. No speculative feature fixes or publication.
+
 # Nyx CarPlay Ultra — roadmap (2026-12-08)
 Owner-approved planning. Published 1.0.0 is a permanently signed vehicle-testing candidate, not physical acceptance. Source manifest currently gates DL322 USA 260507; latest K5 firmware is the forward target, not yet verified. Preserve historical RC5 reconstruction and exact evidence below.
 
