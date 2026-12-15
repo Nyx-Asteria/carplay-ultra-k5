@@ -1,5 +1,9 @@
 name: Development regression
 on:
+  push:
+    branches: ["1.0"]
+    paths:
+      - '.github/workflows/development-regression.yml'
   workflow_dispatch:
     inputs:
       sign_internal:
