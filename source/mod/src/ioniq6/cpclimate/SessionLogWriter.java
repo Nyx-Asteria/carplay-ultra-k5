@@ -36,6 +36,8 @@ final class SessionLogWriter {
     private final EnumSet<SessionLogPolicy.Category> enabledDiagnostics;
     private long diagnosticBytes;
     private long start, written, errorBytes, suppressed, generation;
+    private final ArrayList<String> coreMessages=new ArrayList<String>();
+    private long coreOverflow;
     private final LinkedHashMap<String,String> milestones=new LinkedHashMap<String,String>();
     private String currentId;
     private final EnumMap<SessionLogPolicy.Category,Long> eventCounts=new EnumMap<SessionLogPolicy.Category,Long>(SessionLogPolicy.Category.class);
@@ -152,7 +154,7 @@ final class SessionLogWriter {
             // Idle reports may replace older idle reports, never established sessions.
             if(!pruneForStartup())return;
         } else prune(true);
-        milestones.clear(); eventCounts.clear(); warningCount=errorCount=0;
+        coreMessages.clear(); coreOverflow=0; milestones.clear(); eventCounts.clear(); warningCount=errorCount=0;
         firstEventAt=lastEventAt=e.time;
         start=e.time; generation=e.generation; written=0; errorBytes=0; diagnosticBytes=0; suppressed=0;
         currentId=new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss",Locale.US).format(new Date(start))
@@ -191,6 +193,16 @@ final class SessionLogWriter {
         eventCounts.put(e.category,count==null?1L:count+1);
         firstEventAt=Math.min(firstEventAt,e.time); lastEventAt=Math.max(lastEventAt,e.time);
         String s=e.text;
+        int coreAt=s.indexOf("[core] ");
+        if(coreAt>=0){
+            String message=s.substring(coreAt+7);
+            int metadata=message.indexOf(" mono_ms=");
+            if(metadata>=0)message=message.substring(0,metadata);
+            if(message.startsWith("[Status] ")||message.startsWith("[Warning] ")||message.startsWith("[Error] ")){
+                if(coreMessages.size()<256)coreMessages.add(message);
+                else coreOverflow++;
+            }
+        }
         if(s.startsWith("WARN "))warningCount++;
         if(s.startsWith("ERROR "))errorCount++;
         String key=null;
@@ -239,6 +251,9 @@ final class SessionLogWriter {
                 String prefix=value.contains(" ERROR ")?"[Error]":value.contains(" WARN ")?"[Warning]":"[Status]";
                 out.write((item.getKey()+"="+value+"\n"+prefix+" "+item.getKey()+" "+value+"\n").getBytes("UTF-8"));
             }
+            out.write(("\n# Core status messages\n").getBytes("UTF-8"));
+            for(String message:coreMessages)out.write((message+"\n").getBytes("UTF-8"));
+            if(coreOverflow>0)out.write(("[Warning] Additional Core messages omitted from short summary: "+coreOverflow+"\n").getBytes("UTF-8"));
             out.getFD().sync();
         } finally { out.close(); }
         if(!folder.renameTo(new File(root,currentId))) throw new IOException("session finalization rename failed");
