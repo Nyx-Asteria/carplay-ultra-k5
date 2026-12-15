@@ -84,7 +84,7 @@ final class NcpuDiagnostics implements VsChannel.Log {
             write(generation,e,event.wall<startedWall?"native_pre_session_estimated":"native_wall_estimated");
     }
     private String metadata(long wall,long mono,boolean established){
-        return "package=nyx-carplay-ultra; version=1.0.0; firmware=260507; report_kind="+(established?"session":"startup_only")
+        return "package=nyx-carplay-ultra; version=1.0.1; target_firmware=260903; report_kind="+(established?"session":"startup_only")
             +"; session_established="+established+"; wall_anchor_ms="+wall+"; monotonic_anchor_ms="+mono
             +"; ultra="+mod.settingBoolean("ultra_theme",true)+"; sidebars="+mod.settingBoolean("ultra_sidebars",true)
             +"; ui_sync="+mod.settingBoolean("ultra_ui_sync",false)+"; vehicle="+mod.settingBoolean("k5_integration",true)
@@ -128,7 +128,7 @@ final class NcpuDiagnostics implements VsChannel.Log {
     @Override public synchronized void log(String message){
         DiagnosticEvent event=DiagnosticEvent.from(message);
         if(event==null){if(enabled())unknown++;return;}
-        if(event.level==Level.WARN||event.level==Level.ERROR)mod.log(event.message);
+        if(event.level==Level.WARN||event.level==Level.ERROR)mod.log((event.level==Level.ERROR?"[Error] ":"[Warning] ")+event.message);
         if(enabled())record(event);
     }
     private void record(DiagnosticEvent event){
