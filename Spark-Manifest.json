@@ -23,7 +23,68 @@
       ],
       "icon": "artwork/icon.png",
       "tile": "artwork/tile.png",
-      "previews": []
+      "previews": [],
+      "logs": [
+        {
+          "id": "ncpu",
+          "name": "CarPlay Ultra",
+          "files": [
+            {
+              "id": "short",
+              "directory": "NCPU_Logs/{session}",
+              "pattern": "summary.txt",
+              "type": "short",
+              "name": "Session summary"
+            },
+            {
+              "id": "long",
+              "directory": "NCPU_Logs/{session}",
+              "pattern": "session.log",
+              "type": "detailed",
+              "name": "Detailed session"
+            },
+            {
+              "id": "errors",
+              "directory": "NCPU_Logs/{session}",
+              "pattern": "errors.log",
+              "type": "diagnostic",
+              "name": "Errors and warnings"
+            },
+            {
+              "id": "diagnostics",
+              "directory": "NCPU_Logs/{session}/diagnostics",
+              "pattern": "*.log",
+              "type": "diagnostic",
+              "name": "Category diagnostics"
+            }
+          ],
+          "severityMappings": {
+            "status": [
+              "[Status]"
+            ],
+            "warning": [
+              "[Warning]",
+              "WARN "
+            ],
+            "error": [
+              "[Error]",
+              "ERROR "
+            ]
+          },
+          "exportGroups": [
+            {
+              "id": "session",
+              "name": "Complete session",
+              "files": [
+                "short",
+                "long",
+                "errors",
+                "diagnostics"
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "distribution": [
@@ -34,5 +95,6 @@
         "nyx-carplay-ultra"
       ]
     }
-  ]
+  ],
+  "manifestVersion": 2
 }
