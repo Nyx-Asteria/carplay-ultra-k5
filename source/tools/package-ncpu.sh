@@ -22,7 +22,8 @@ rm -f "$stage/build.sh"
 export OUT="$work/out"
 export HMGAPI_MOD_BUILD="$core"
 sh "$sdk/bin/mkmodpkg.sh" "$stage" "$key"
-zip="$OUT/packages/nyx-carplay-ultra-1.0.0.zip"
+version=$(python3 -c 'import json,sys,re; m=json.load(open(sys.argv[1])); assert m["id"]=="nyx-carplay-ultra"; v=m["version"]; assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+",v); print(v)' "$stage/mod.json")
+zip="$OUT/packages/nyx-carplay-ultra-$version.zip"
 test -s "$zip"
 mkdir "$work/verify"
 unzip -q "$zip" -d "$work/verify"
@@ -32,14 +33,14 @@ cmp "$work/verify/hooks.jar" "$core/hooks.jar"
 mkdir -p "$dest"
 cp "$zip" "$dest/"
 cp "$native/BUILD-PROVENANCE.txt" "$dest/NATIVE-PROVENANCE.txt"
-python3 - "$dest" "$sha" "$uuid" "$sdk" <<'PY'
+python3 - "$dest" "$sha" "$uuid" "$sdk" "$version" <<'PY'
 import hashlib,json,sys,zipfile
 from pathlib import Path
-dest,sha,uuid,sdk=sys.argv[1:]
-d=Path(dest); z=d/"nyx-carplay-ultra-1.0.0.zip"
+dest,sha,uuid,sdk,version=sys.argv[1:]
+d=Path(dest); z=d/f"nyx-carplay-ultra-{version}.zip"
 with zipfile.ZipFile(z) as f:
     manifest=json.loads(f.read("mod.json"))
-    assert manifest["id"]=="nyx-carplay-ultra" and manifest["version"]=="1.0.0"
+    assert manifest["id"]=="nyx-carplay-ultra" and manifest["version"]==version
     recipe=hashlib.sha256(f.read("recipes/carplay-climate-m1.recipe")).hexdigest()
     hooks=hashlib.sha256(f.read("hooks.jar")).hexdigest()
 info=dict(source_commit=sha,author_uuid=uuid,sdk_build=(Path(sdk)/"BUILD").read_text().strip(),
