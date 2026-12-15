@@ -34,12 +34,9 @@ public final class CpClimate extends ModEntry {
     public void zygoteInit(ModContext m) {
         String product = property("ro.product.device");
         boolean model = "wp_daudioplus_dl322_us".equals(product);
-        // Exact firmware is enforced by the manifest and stock binary fingerprints below.
-        boolean core = fingerprint(m, "CarPlayCore", "/system/lib/libCarPlayCore.so", "d3a47296437df56fb1ffc7ac3dfca4cb");
-        boolean identity = fingerprint(m, "iAP2", "/system/lib/libiap2session.so", "fc7cb675b46a44bd893a1edc054c5e71");
-        boolean dipo = fingerprint(m, "DiPO", "/system/app/HKMC_DiPO.odex", "edc6f75f5ccf79b63dc85a0902b63d91");
-        targetVerified = model && core && identity && dipo;
-        m.log("[preflight] target=" + model + " core=" + core + " identity=" + identity + " dipo=" + dipo + " ready=" + targetVerified);
+        // Native recipe windows are verified by HMG-API; whole-file hashes are not startup gates.
+        targetVerified = model;
+        m.log("[Status] NCPU startup: product=" + product + " vehicleProfile=" + targetVerified);
         themePreflight = UltraProfile.wantsIdentity(targetVerified, m.enabled(),
                 m.settingBoolean("ultra_theme", true), m.settingBoolean("ultra_sidebars", true))
                 && theme.available(m);
@@ -52,13 +49,6 @@ public final class CpClimate extends ModEntry {
         try {
             return (String) Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, key);
         } catch (Exception e) { return ""; }
-    }
-
-    private static boolean fingerprint(ModContext m, String name, String path, String expected) {
-        String actual = ModContext.md5(path);
-        boolean match = expected.equals(actual);
-        m.log("[preflight] " + name + " md5=" + actual + " match=" + match);
-        return match;
     }
 
     static ModContext mod;
