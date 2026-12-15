@@ -106,18 +106,25 @@ public final class CpClimate extends ModEntry {
             return;
         }
         if (!DIPO.equals(app.packageName)) return;
-        m.log("[climate] startup target=" + targetVerified + " enabled=" + m.settingBoolean("k5_integration", true));
-        if (!targetVerified) return;
+        mod = m;
+        File dir = app.context != null ? app.context.getFilesDir() : new File("/data/data/" + DIPO + "/files");
+        final NcpuDiagnostics diagnostic=new NcpuDiagnostics(m,dir);
+        diagnostics=diagnostic;
+        diagnostic.lifecycle("DiPO startup vehicleProfile="+targetVerified+" enabled="+m.enabled());
+        if (!targetVerified) {
+            diagnostic.lifecycle("Startup withheld: unsupported vehicle profile");
+            m.log("[Warning] NCPU startup withheld: unsupported vehicle profile");
+            return;
+        }
         boolean climate = m.settingBoolean("k5_integration", true);
         boolean volume = VolumePanel.requested(m);
         int runtime=StableRuntime.mode(targetVerified,m.enabled(),climate,volume,m.settingBoolean("ultra_theme",true));
-        if(runtime==StableRuntime.STOCK)return;
-        mod = m;
-        File dir = app.context != null ? app.context.getFilesDir() : new File("/data/data/" + DIPO + "/files");
+        if(runtime==StableRuntime.STOCK){
+            diagnostic.lifecycle("Stock runtime selected");
+            return;
+        }
         ClimateMap.loadSetpoints(new File(dir, "cpc-setpoints"));
-        final NcpuDiagnostics diagnostic=new NcpuDiagnostics(m,dir);
-        diagnostics=diagnostic;
-        diagnostic.lifecycle("verified DiPO startup");
+        diagnostic.lifecycle("DiPO startup vehicle profile accepted");
         writeFlag(dir,"cpc-diagnostic",diagnostic.captureEnabled(),"native diagnostic capture");
         diagnostic.startNative();
         if (!StableRuntime.publishMode(dir,StableRuntime.STOCK)||!StableRuntime.clearExperimentalFlags(dir)) {
