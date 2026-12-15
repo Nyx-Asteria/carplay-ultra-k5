@@ -1,4 +1,5 @@
 name: Development regression
+# Checkpoint: manifest-derived package filename.
 on:
   push:
     branches: ["1.0"]
