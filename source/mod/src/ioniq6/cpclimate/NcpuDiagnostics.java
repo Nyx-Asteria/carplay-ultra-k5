@@ -15,6 +15,17 @@ final class NcpuDiagnostics implements VsChannel.Log {
     private final ModContext mod;
     private final SessionLogWriter writer;
     private final SessionLogPolicy policy=new SessionLogPolicy(EnumSet.of(Category.CLIMATE,Category.RADIO,Category.SXM,Category.AUDIO,Category.THEMES,Category.AIRPLAY));
+    private final LinkedHashMap<String,Long> coreRecent=new LinkedHashMap<String,Long>();
+    private synchronized void core(Level level,String text){
+        long now=SystemClock.elapsedRealtime();
+        String message=(level==Level.ERROR?"[Error] ":level==Level.WARN?"[Warning] ":"[Status] ")+text;
+        Long previous=coreRecent.get(message);
+        if(previous!=null&&now-previous<10000)return;
+        if(coreRecent.size()>=128)coreRecent.remove(coreRecent.keySet().iterator().next());
+        coreRecent.put(message,now);
+        mod.log(message);
+        if(enabled())record(new DiagnosticEvent(Category.CORE,level,"[core] "+message));
+    }
     private final ArrayDeque<Entry> pre=new ArrayDeque<Entry>();
     private long generation=-1,sequence,reported,unknown;
     private long startedWall=-1,previousEndedWall=-1;
@@ -99,10 +110,12 @@ final class NcpuDiagnostics implements VsChannel.Log {
         writer.start(g,metadata(wall,mono,true));
         while(!pre.isEmpty()){Entry e=pre.removeFirst();if(mono>=e.mono&&mono-e.mono<=PRE_AGE)write(g,e,"pre_session_observation");}
         reported=sequence;
+        core(Level.INFO,"CarPlay session started");
         lifecycle("DiPO session start observed");
     }
     synchronized void endObserved(String reason){
         if(generation<0||endingMono>=0)return;
+        core(Level.INFO,"CarPlay session ended");
         lifecycle("DiPO finalization observed; teardown window opened");
         endingMono=SystemClock.elapsedRealtime();endingWall=System.currentTimeMillis();endingReason=reason;
         final long g=generation;
@@ -128,7 +141,7 @@ final class NcpuDiagnostics implements VsChannel.Log {
     @Override public synchronized void log(String message){
         DiagnosticEvent event=DiagnosticEvent.from(message);
         if(event==null){if(enabled())unknown++;return;}
-        if(event.level==Level.WARN||event.level==Level.ERROR)mod.log((event.level==Level.ERROR?"[Error] ":"[Warning] ")+event.message);
+        if(event.level==Level.WARN||event.level==Level.ERROR)core(event.level,event.message);
         if(enabled())record(event);
     }
     private void record(DiagnosticEvent event){
@@ -151,8 +164,8 @@ final class NcpuDiagnostics implements VsChannel.Log {
     private synchronized void idle(){
         if(!enabled())return;
         String f=writer.failure(),x=writer.exportFailure();
-        if(!java.util.Objects.equals(f,failure)){failure=f;mod.log(f==null?"[diagnostic] writer recovered":"[diagnostic] writer failed (details withheld)");}
-        if(!java.util.Objects.equals(x,exportFailure)){exportFailure=x;mod.log(x==null?"[diagnostic] USB export recovered":"[diagnostic] USB export failed (details withheld)");}
+        if(!java.util.Objects.equals(f,failure)){failure=f;core(f==null?Level.INFO:Level.ERROR,f==null?"Diagnostic writer ready":"Diagnostic writer failed");}
+        if(!java.util.Objects.equals(x,exportFailure)){exportFailure=x;core(x==null?Level.INFO:Level.ERROR,x==null?"USB export ready":"USB export failed");}
         if(generation>=0)return;
         long now=SystemClock.elapsedRealtime();boolean started=false;
         policy.reset();
