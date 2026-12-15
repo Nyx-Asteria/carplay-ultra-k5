@@ -87,6 +87,75 @@
       ],
       "excludedReleases": [
         "*-rc*"
+      ],
+      "longDescription": "Independent Kia K5 CarPlay Ultra integration with native climate, audio and vehicle controls. Nyx Wireless Projection is required; Standalone TBT, Comfort and PPS are optional companion packages. The 1.0 series is a signed vehicle-testing candidate, targeting DL322 USA 260507; subsystem reconstruction and parked acceptance remain in progress.",
+      "categories": [
+        "nyx-asteria",
+        "hmg-api",
+        "phone-projection",
+        "navigation"
+      ],
+      "tags": [
+        "CarPlay",
+        "CarPlay Ultra",
+        "Climate",
+        "Radio",
+        "Vehicle Information"
+      ],
+      "lifecycle": {
+        "status": "experimental"
+      },
+      "compatibleFrameworks": [
+        {
+          "id": "hmgapi",
+          "version": ">=1.1.0"
+        }
+      ],
+      "requiredEquipment": [
+        "Compatible Apple CarPlay device",
+        "Matching Kia K5 head-unit firmware fingerprint"
+      ],
+      "documentation": [
+        {
+          "label": "Official documentation",
+          "url": "https://github.com/Nyx-Asteria/carplay-ultra-k5#readme"
+        },
+        {
+          "label": "Release downloads",
+          "url": "https://github.com/Nyx-Asteria/carplay-ultra-k5/releases"
+        },
+        {
+          "label": "Installation",
+          "url": "https://github.com/Nyx-Asteria/carplay-ultra-k5/blob/1.0/docs/installation-1.0.md"
+        }
+      ],
+      "support": [
+        {
+          "label": "Report an issue",
+          "url": "https://github.com/Nyx-Asteria/carplay-ultra-k5/issues"
+        }
+      ],
+      "installationWarnings": [
+        "Install only signed published packages and their required companion. Historical RC builds are not interchangeable with NCPU.",
+        "Vehicle compatibility is limited to the documented target; complete parked acceptance before relying on the integration."
+      ],
+      "license": "GPL-3.0-or-later",
+      "optionalDependencies": [
+        {
+          "id": "standalone-tbt",
+          "repository": "https://github.com/Nyx-Asteria/Standalone_TBT",
+          "reason": "Independent cluster navigation guidance."
+        },
+        {
+          "id": "hmgapi-comfort",
+          "repository": "https://github.com/Nyx-Asteria/comfort",
+          "reason": "Optional comfort automation."
+        },
+        {
+          "id": "phone-projection-scaling",
+          "repository": "https://github.com/Nyx-Asteria/Phone-Projection-Scaling",
+          "reason": "Optional projection scaling."
+        }
       ]
     }
   ],
@@ -99,5 +168,6 @@
       ]
     }
   ],
-  "manifestVersion": 2
+  "manifestVersion": 2,
+  "maintainer": "Nyx-Asteria"
 }
