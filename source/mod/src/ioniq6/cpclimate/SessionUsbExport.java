@@ -19,7 +19,7 @@ final class SessionUsbExport {
     File destinationRoot() throws Exception {
         File usb=destination.find();
         if(usb==null)return null;
-        File root=new File(usb,"NCPU-LOGS");
+        File root=new File(usb,"NCPU_Logs");
         mountIdentity=destination.identity(usb);
         if(mountIdentity==null)throw new IOException("USB mount identity unavailable");
         requireMount(usb);
@@ -47,7 +47,7 @@ final class SessionUsbExport {
     }
     private void requireDestination(File root) throws Exception {
         File usb=destination.find();
-        if(usb==null || !new File(usb,"NCPU-LOGS").getCanonicalFile().equals(root.getCanonicalFile()) || !root.isDirectory())
+        if(usb==null || !new File(usb,"NCPU_Logs").getCanonicalFile().equals(root.getCanonicalFile()) || !root.isDirectory())
             throw new IOException("USB destination changed or unavailable");
         requireMount(usb);
     }
