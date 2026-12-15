@@ -32,10 +32,10 @@ public final class SessionUsbExportTest {
             SessionUsbExport x=new SessionUsbExport(new SessionUsbExport.Destination(){public File find(){return drive[0];}});
             check(x.pending(spool)==0);
             drive[0]=usb;
-            File partial=new File(usb,"NCPU-LOGS/"+id+".partial");check(partial.mkdirs());
+            File partial=new File(usb,"NCPU_Logs/"+id+".partial");check(partial.mkdirs());
             SessionLogWriter.writeText(new File(partial,"session.log"),"interrupted");
             check(x.pending(spool)==1);
-            File dest=new File(usb,"NCPU-LOGS/"+id);
+            File dest=new File(usb,"NCPU_Logs/"+id);
             check(new File(dest,"COMPLETE.txt").isFile());check(!partial.exists());
             check(!new File(dest,"secret.bin").exists());
             check(x.pending(spool)==0);
