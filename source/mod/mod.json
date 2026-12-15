@@ -1,20 +1,20 @@
 {
   "id": "nyx-carplay-ultra",
   "name": "Nyx CarPlay Ultra",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "hmgapi": ">=1.1.0",
   "authors": [
     "cp-climate contributors"
   ],
   "license": "GPL-3.0-or-later",
-  "description": "Kia K5 DL322 USA 260507 CarPlay Ultra and native vehicle integration, independent volume panel and optional PPS scaling. Development source; stable release and vehicle acceptance pending. Based on LIVI (GPL-3.0).",
+  "description": "Kia K5 DL322 USA 260903 CarPlay Ultra and native vehicle integration, independent volume panel and optional PPS scaling. Development source; stable release and vehicle acceptance pending. Based on LIVI (GPL-3.0).",
   "system": [
     {
       "model": [
         "DL322"
       ],
       "region": "USA",
-      "firmware": "260507"
+      "firmware": "260903"
     }
   ],
   "hooks": {
