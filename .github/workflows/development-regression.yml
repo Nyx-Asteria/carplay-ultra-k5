@@ -58,13 +58,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Nyx-Asteria/Nyx-Wireless-Projection
-          ref: 149bac96248f88a6a55429aeb6bdb274ac998c6d
+          ref: 3e8164b944883ec2d7ebb0b72b8e2467ebb3cf14
           path: .nwp
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Nyx-Asteria/Phone-Projection-Scaling
-          ref: b8bffcadd8286dd782f79d88b0dec749c9faf7bc
+          ref: af914f17b4f901c792df204a6658a45038edddc7
           path: .pps
           persist-credentials: false
       - uses: actions/setup-java@v4
