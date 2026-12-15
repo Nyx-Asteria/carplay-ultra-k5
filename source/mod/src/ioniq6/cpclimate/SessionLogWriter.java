@@ -167,7 +167,8 @@ final class SessionLogWriter {
     }
     private void append(Event e) throws IOException {
         summarize(e);
-        byte[] b=(e.time+" "+e.text+"\n").getBytes("UTF-8");
+        String prefix=e.text.startsWith("ERROR ")?"[Error]":e.text.startsWith("WARN ")?"[Warning]":"[Status]";
+        byte[] b=(prefix+" "+e.time+" "+e.text+"\n").getBytes("UTF-8");
         if(written+diagnosticBytes+b.length <= MAX_SESSION-ERROR_RESERVE-65536) { normal.write(b); written+=b.length; }
         else suppressed++;
         if(e.important && errorBytes+b.length<=ERROR_RESERVE) { errors.write(b); errorBytes+=b.length; }
